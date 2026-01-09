@@ -73,6 +73,31 @@ fun SettingsScreen(
                 .padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(24.dp)
         ) {
+            // Calculation Configuration Section
+            SettingsSection(title = "Calculation Method") {
+                Column {
+                    // Calculation Method Selector
+                    CalculationMethodRow("Calculation Method", false)
+                    Text(
+                        text = "Determines Fajr and Isha angles. Default is MWL.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Color.Gray,
+                        modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp)
+                    )
+                    
+                    Divider(color = Color.LightGray.copy(alpha = 0.3f), thickness = 0.5.dp, modifier = Modifier.padding(start = 16.dp))
+                    
+                    // Juristic Method Selector
+                    CalculationMethodRow("Asr Method (Juristic)", true)
+                    Text(
+                        text = "Standard (Shafi, Maliki, Hanbali) uses shadow factor 1. Hanafi uses shadow factor 2 (later Asr).",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Color.Gray,
+                        modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp)
+                    )
+                }
+            }
+
             // Prayer Notifications Section
             SettingsSection(title = "Prayer Notifications") {
                 Column {
@@ -203,6 +228,108 @@ fun SettingsScreen(
             
             Spacer(modifier = Modifier.height(60.dp)) // Bottom padding for nav bar
         }
+    }
+}
+
+@Composable
+fun CalculationMethodRow(title: String, isJuristic: Boolean) {
+    val context = LocalContext.current
+    var showDialog by remember { mutableStateOf(false) }
+    
+    val currentMethod = if (isJuristic) PrayerPreferences.getJuristicMethod(context) else PrayerPreferences.getCalculationMethod(context)
+     val displayText = if (isJuristic) {
+          currentMethod // STANDARD or HANAFI is fine
+     } else {
+          // Map enum to nicer string if needed, or just use name
+          try {
+              val m = app.prayertimeplus.com.utils.CalculationMethod.valueOf(currentMethod)
+              val params = app.prayertimeplus.com.utils.PrayerTimeCalculator.getParameters(m)
+              "${m.displayName} (Fajr ${params.fajrAngle}°, Isha ${if (params.ishaAngle==0.0) "${params.ishaInterval}m" else "${params.ishaAngle}°"})"
+          } catch (e: Exception) { currentMethod }
+     }
+
+    if (showDialog) {
+        AlertDialog(
+            onDismissRequest = { showDialog = false },
+            title = { Text(title) },
+            text = {
+                Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                    if (isJuristic) {
+                         app.prayertimeplus.com.utils.JuristicMethod.values().forEach { method ->
+                             Row(
+                                 modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        PrayerPreferences.saveJuristicMethod(context, method.name)
+                                        showDialog = false
+                                    }
+                                    .padding(vertical = 12.dp),
+                                 verticalAlignment = Alignment.CenterVertically
+                             ) {
+                                 RadioButton(selected = method.name == currentMethod, onClick = null)
+                                 Spacer(modifier = Modifier.width(8.dp))
+                                 Text(method.name)
+                             }
+                         }
+                    } else {
+                         app.prayertimeplus.com.utils.CalculationMethod.values().forEach { method ->
+                             val params = app.prayertimeplus.com.utils.PrayerTimeCalculator.getParameters(method)
+                             val desc = "Fajr ${params.fajrAngle}°, Isha ${if (params.ishaAngle==0.0) "${params.ishaInterval} min" else "${params.ishaAngle}°"}"
+                             
+                             Row(
+                                 modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        PrayerPreferences.saveCalculationMethod(context, method.name)
+                                        showDialog = false
+                                    }
+                                    .padding(vertical = 12.dp),
+                                 verticalAlignment = Alignment.CenterVertically
+                             ) {
+                                 RadioButton(selected = method.name == currentMethod, onClick = null)
+                                 Spacer(modifier = Modifier.width(8.dp))
+                                 Column {
+                                     Text(method.displayName, fontWeight = FontWeight.Bold)
+                                     Text(desc, style = MaterialTheme.typography.bodySmall, color = Color.Gray)
+                                 }
+                             }
+                         }
+                     }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showDialog = false }) {
+                    Text("Cancel")
+                }
+            }
+        )
+    }
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { showDialog = true }
+            .padding(horizontal = 16.dp, vertical = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.Medium
+            )
+            Text(
+                text = displayText,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.primary
+            )
+        }
+        Icon(
+           imageVector = Icons.Default.Add, // Standard chevron usually better but Add is imported
+           contentDescription = "Select",
+           tint = Color.Gray
+        )
     }
 }
 

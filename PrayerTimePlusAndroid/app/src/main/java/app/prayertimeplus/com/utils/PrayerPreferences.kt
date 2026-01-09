@@ -126,5 +126,24 @@ object PrayerPreferences {
     fun getLastFetchTime(context: Context): Long {
         return getPreferences(context).getLong(KEY_LAST_FETCH_TIME, 0)
     }
+    // Calculation Methods
+    private const val KEY_CALC_METHOD = "calc_method"
+    private const val KEY_JURISTIC_METHOD = "juristic_method"
+
+    fun getCalculationMethod(context: Context): String {
+        return getPreferences(context).getString(KEY_CALC_METHOD, "MWL") ?: "MWL"
+    }
+
+    fun saveCalculationMethod(context: Context, method: String) {
+        getPreferences(context).edit().putString(KEY_CALC_METHOD, method).apply()
+    }
+
+    fun getJuristicMethod(context: Context): String {
+        return getPreferences(context).getString(KEY_JURISTIC_METHOD, "STANDARD") ?: "STANDARD"
+    }
+
+    fun saveJuristicMethod(context: Context, method: String) {
+        getPreferences(context).edit().putString(KEY_JURISTIC_METHOD, method).apply()
+    }
 }
 

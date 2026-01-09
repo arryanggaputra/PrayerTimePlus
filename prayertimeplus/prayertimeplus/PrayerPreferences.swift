@@ -91,4 +91,21 @@ class PrayerPreferences {
         }
         return sharedDefaults.bool(forKey: key)
     }
+    
+    // MARK: - Calculation Methods
+    static func saveCalculationMethod(_ method: String) {
+        sharedDefaults.set(method, forKey: "calc_method")
+    }
+    
+    static func getCalculationMethod() -> String {
+        return sharedDefaults.string(forKey: "calc_method") ?? "MWL"
+    }
+    
+    static func saveJuristicMethod(_ method: String) {
+        sharedDefaults.set(method, forKey: "juristic_method")
+    }
+    
+    static func getJuristicMethod() -> String {
+        return sharedDefaults.string(forKey: "juristic_method") ?? "STANDARD"
+    }
 }

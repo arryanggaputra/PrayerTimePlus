@@ -62,9 +62,17 @@ class PrayerViewModel(application: Application) : AndroidViewModel(application) 
     private var cachedRawTimings: Map<String, String>? = null
 
     private val prefsListener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-        if (key != null && (key.startsWith("correction_") || key.startsWith("adzan_") || key.startsWith("notif_"))) {
-            Log.i("PrayerViewModel", "Preference changed: $key, updating list")
-            cachedRawTimings?.let { updatePrayerListFromCache(it) }
+        if (key != null) {
+            if (key == "calc_method" || key == "juristic_method") {
+                 Log.i("PrayerViewModel", "Calculation method changed, recalculating...")
+                 // Need to use current lat/lon
+                 if (_latitude.value != 0.0) {
+                     calculatePrayers(_latitude.value, _longitude.value)
+                 }
+            } else if (key.startsWith("correction_") || key.startsWith("adzan_") || key.startsWith("notif_")) {
+                Log.i("PrayerViewModel", "Preference changed: $key, updating list")
+                cachedRawTimings?.let { updatePrayerListFromCache(it) }
+            }
         }
     }
 
@@ -255,58 +263,38 @@ class PrayerViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
-    fun fetchPrayersByCoordinates(latitude: Double, longitude: Double) {
+    private fun calculatePrayers(latitude: Double, longitude: Double) {
         viewModelScope.launch {
             _isLoading.value = true
             _errorMessage.value = null
-            Log.i("PrayerViewModel", "Starting fetchPrayersByCoordinates for lat=$latitude, lon=$longitude")
+            Log.i("PrayerViewModel", "Starting offline calculation for lat=$latitude, lon=$longitude")
 
             try {
-                // Perform network I/O on IO dispatcher and return parsed items
-                val rawMap = withContext(Dispatchers.IO) {
-                    var conn: HttpURLConnection? = null
-                    try {
-                        val urlStr = "https://api.aladhan.com/v1/timings?latitude=$latitude&longitude=$longitude&method=2"
-                        Log.i("PrayerViewModel", "Fetching URL: $urlStr")
-
-                        val url = URL(urlStr)
-                        conn = (url.openConnection() as HttpURLConnection).apply {
-                            requestMethod = "GET"
-                            connectTimeout = 10000
-                            readTimeout = 10000
-                        }
-                        conn.connect()
-                        val code = conn.responseCode
-                        Log.i("PrayerViewModel", "HTTP response code: $code")
-                        if (code != 200) throw Exception("HTTP error: $code")
-
-                        val body = conn.inputStream.bufferedReader().use { it.readText() }
-                        val root = JSONObject(body)
-                        val data = root.optJSONObject("data")
-                        val timings = data?.optJSONObject("timings")
-                        if (timings != null) {
-                            val order = listOf("Fajr", "Sunrise", "Dhuhr", "Asr", "Maghrib", "Isha")
-                            val map = mutableMapOf<String, String>()
-                            for (name in order) {
-                                val t = timings.optString(name)
-                                if (!t.isNullOrEmpty()) {
-                                    map[name] = t.take(5)
-                                }
-                            }
-                            map
-                        } else {
-                            Log.w("PrayerViewModel", "No timings found in response: $body")
-                            emptyMap<String, String>()
-                        }
-                    } catch (e: Exception) {
-                        Log.w("PrayerViewModel", "Failed to fetch prayer times in IO", e)
-                        emptyMap<String, String>()
-                    } finally {
-                        try { conn?.disconnect() } catch (_: Exception) {}
-                    }
+                val now = Calendar.getInstance()
+                val calcMethodStr = PrayerPreferences.getCalculationMethod(getApplication())
+                val juristicStr = PrayerPreferences.getJuristicMethod(getApplication())
+                
+                val calcMethod = try {
+                    app.prayertimeplus.com.utils.CalculationMethod.valueOf(calcMethodStr)
+                } catch (e: Exception) {
+                    app.prayertimeplus.com.utils.CalculationMethod.MWL
                 }
 
-                // Update state on main thread
+                val juristicMethod = try {
+                    app.prayertimeplus.com.utils.JuristicMethod.valueOf(juristicStr)
+                } catch (e: Exception) {
+                    app.prayertimeplus.com.utils.JuristicMethod.STANDARD
+                }
+
+                // Perform calculation
+                val rawMap = app.prayertimeplus.com.utils.PrayerTimeCalculator.calculate(
+                    latitude,
+                    longitude,
+                    now,
+                    calcMethod,
+                    juristicMethod
+                )
+
                 if (rawMap.isNotEmpty()) {
                     cachedRawTimings = rawMap
                     
@@ -317,95 +305,50 @@ class PrayerViewModel(application: Application) : AndroidViewModel(application) 
                     _errorMessage.value = null
                 } else {
                     _prayers.value = emptyList()
-                    _errorMessage.value = "No prayer times available"
+                    _errorMessage.value = "Failed to calculate prayer times"
                 }
+
             } catch (e: Exception) {
-                Log.e("PrayerViewModel", "Failed to fetch prayer times", e)
+                Log.e("PrayerViewModel", "Failed to calculate", e)
                 _prayers.value = emptyList()
-                _errorMessage.value = e.message ?: "Failed to fetch prayer times"
+                _errorMessage.value = e.message ?: "Calculation error"
             } finally {
                 _isLoading.value = false
-                Log.i("PrayerViewModel", "Finished fetchPrayersByCoordinates: isLoading=${_isLoading.value}, error=${_errorMessage.value}")
             }
         }
+    }
+
+    // Replace old fetch references
+    fun fetchPrayersByCoordinates(latitude: Double, longitude: Double) {
+         calculatePrayers(latitude, longitude)
     }
 
     fun fetchPrayersByCity(city: String, country: String) {
-        viewModelScope.launch {
-            _isLoading.value = true
-            _errorMessage.value = null
-            Log.i("PrayerViewModel", "Starting fetchPrayersByCity for $city, $country")
-
-            try {
-                // Perform network I/O on IO dispatcher and return parsed items
-                val rawMap = withContext(Dispatchers.IO) {
-                    var conn: HttpURLConnection? = null
-                    try {
-                        val urlCity = URLEncoder.encode(city, "UTF-8")
-                        val urlCountry = URLEncoder.encode(country, "UTF-8")
-                        val urlStr = "https://api.aladhan.com/v1/timingsByCity?city=$urlCity&country=$urlCountry&method=2"
-                        Log.i("PrayerViewModel", "Fetching URL: $urlStr")
-
-                        val url = URL(urlStr)
-                        conn = (url.openConnection() as HttpURLConnection).apply {
-                            requestMethod = "GET"
-                            connectTimeout = 10000
-                            readTimeout = 10000
-                        }
-                        conn.connect()
-                        val code = conn.responseCode
-                        Log.i("PrayerViewModel", "HTTP response code: $code")
-                        if (code != 200) throw Exception("HTTP error: $code")
-
-                        val body = conn.inputStream.bufferedReader().use { it.readText() }
-                        val root = JSONObject(body)
-                        val data = root.optJSONObject("data")
-                        val timings = data?.optJSONObject("timings")
-                        if (timings != null) {
-                            val order = listOf("Fajr", "Sunrise", "Dhuhr", "Asr", "Maghrib", "Isha")
-                            val map = mutableMapOf<String, String>()
-                            for (name in order) {
-                                val t = timings.optString(name)
-                                if (!t.isNullOrEmpty()) {
-                                    map[name] = t.take(5)
-                                }
-                            }
-                            map
-                        } else {
-                            Log.w("PrayerViewModel", "No timings found in response: $body")
-                            emptyMap<String, String>()
-                        }
-                    } catch (e: Exception) {
-                        Log.w("PrayerViewModel", "Failed to fetch prayer times in IO", e)
-                        emptyMap<String, String>()
-                    } finally {
-                        try { conn?.disconnect() } catch (_: Exception) {}
-                    }
-                }
-
-                // Update state on main thread
-                if (rawMap.isNotEmpty()) {
-                    cachedRawTimings = rawMap
-                    
-                    // Save to preferences for widget
-                    PrayerPreferences.savePrayerData(getApplication(), rawMap, _hijriDate.value)
-                    
-                    updatePrayerListFromCache(rawMap)
-                    _errorMessage.value = null
-                } else {
-                    _prayers.value = emptyList()
-                    _errorMessage.value = "No prayer times available"
-                }
-            } catch (e: Exception) {
-                Log.e("PrayerViewModel", "Failed to fetch prayer times", e)
-                _prayers.value = emptyList()
-                _errorMessage.value = e.message ?: "Failed to fetch prayer times"
-            } finally {
-                _isLoading.value = false
-                Log.i("PrayerViewModel", "Finished fetchPrayersByCity: isLoading=${_isLoading.value}, error=${_errorMessage.value}")
-            }
+        // City-based lookup is harder offline without a geocoding database.
+        // For now, we reuse the existing latitude/longitude if available, or warn.
+        // But the init block sets default lat/lon for Jakarta if mostly offline.
+        // If the user manually inputs city (which isn't in requirements yet, just coords/location),
+        // we normally rely on the LocationManager to give us coords.
+        // If this method is called, it's likely from legacy code or init.
+        // We will just use the current known lat/long from state or prefs.
+        
+        val lat = _latitude.value
+        val lon = _longitude.value
+        if (lat != 0.0 && lon != 0.0) {
+            calculatePrayers(lat, lon)
+        } else {
+            // Check prefs
+             val pLat = PrayerPreferences.getLatitude(getApplication())
+             val pLon = PrayerPreferences.getLongitude(getApplication())
+             if (pLat != 0.0 && pLon != 0.0) {
+                 calculatePrayers(pLat, pLon)
+             } else {
+                 // Fallback to Jakarta default as per original logic
+                 calculatePrayers(-6.2088, 106.8456)
+             }
         }
     }
+
     override fun onCleared() {
         super.onCleared()
         PrayerPreferences.getPreferences(getApplication()).unregisterOnSharedPreferenceChangeListener(prefsListener)

@@ -27,6 +27,39 @@ struct SettingsScreen: View {
                 
                 ScrollView {
                     VStack(alignment: .leading, spacing: 20) {
+                            .padding(.horizontal, 20)
+                        
+                        // Calculation Method Section
+                        Text("Calculation Method")
+                            .font(.title3)
+                            .fontWeight(.bold)
+                            .padding(.top, 10)
+                            .padding(.horizontal, 20)
+                        
+                        VStack(spacing: 0) {
+                            CalculationMethodRow(title: "Calculation Method", isJuristic: false)
+                            Text("Determines Fajr and Isha angles. Default is MWL.")
+                                .font(.caption)
+                                .foregroundColor(.gray)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(.horizontal, 16)
+                                .padding(.bottom, 8)
+                                
+                            Divider().padding(.leading, 20)
+                            
+                            CalculationMethodRow(title: "Asr Method (Juristic)", isJuristic: true)
+                             Text("Standard (Shafi, Maliki, Hanbali) uses shadow factor 1. Hanafi uses shadow factor 2 (later Asr).")
+                                .font(.caption)
+                                .foregroundColor(.gray)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(.horizontal, 16)
+                                .padding(.bottom, 8)
+                        }
+                        .background(Color.white)
+                        .cornerRadius(16)
+                        .shadow(color: Color.black.opacity(0.05), radius: 10, x: 0, y: 2)
+                        .padding(.horizontal, 20)
+                        
                         Text("Prayer Notifications")
                             .font(.title3)
                             .fontWeight(.bold)
@@ -261,6 +294,107 @@ struct CorrectionRow: View {
             // Haptic
             let impactMed = UIImpactFeedbackGenerator(style: .medium)
             impactMed.impactOccurred()
+        }
+    }
+}
+
+struct CalculationMethodRow: View {
+    let title: String
+    let isJuristic: Bool
+    @State private var showingSheet = false
+    @State private var currentMethod: String = ""
+    
+    var body: some View {
+        Button(action: {
+            showingSheet = true
+        }) {
+            HStack {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(title)
+                        .font(.system(size: 16, weight: .medium))
+                        .foregroundColor(.primary)
+                    
+                    Text(currentMethod)
+                        .font(.caption)
+                        .foregroundColor(.greenPrimary)
+                }
+                
+                Spacer()
+                
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundColor(.gray)
+            }
+            .padding(16)
+        }
+        .onAppear {
+            refreshSelection()
+        }
+        .sheet(isPresented: $showingSheet, onDismiss: { refreshSelection() }) {
+            NavigationView {
+                List {
+                    if isJuristic {
+                        ForEach(JuristicMethod.allCases) { method in
+                            Button(action: {
+                                PrayerPreferences.saveJuristicMethod(method.rawValue)
+                                showingSheet = false
+                            }) {
+                                HStack {
+                                    Text(method.rawValue)
+                                        .foregroundColor(.primary)
+                                    Spacer()
+                                    if method.rawValue == currentMethod {
+                                        Image(systemName: "checkmark")
+                                            .foregroundColor(.greenPrimary)
+                                    }
+                                }
+                            }
+                        }
+                    } else {
+                        ForEach(CalculationMethod.allCases) { method in
+                            Button(action: {
+                                PrayerPreferences.saveCalculationMethod(method.rawValue)
+                                showingSheet = false
+                            }) {
+                                HStack {
+                                    VStack(alignment: .leading) {
+                                        Text(method.displayName)
+                                            .fontWeight(.medium)
+                                            .foregroundColor(.primary)
+                                        
+                                        let p = PrayerTimeCalculator.getParameters(for: method)
+                                        let desc = "Fajr \(p.fajrAngle)°, Isha \(p.ishaAngle == 0 ? "\(p.ishaInterval)m" : "\(p.ishaAngle)°")"
+                                        Text(desc)
+                                            .font(.caption)
+                                            .foregroundColor(.gray)
+                                    }
+                                    Spacer()
+                                    if method.rawValue == currentMethod {
+                                        Image(systemName: "checkmark")
+                                            .foregroundColor(.greenPrimary)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                .navigationTitle("Select Method")
+                .navigationBarItems(leading: Button("Cancel") { showingSheet = false })
+            }
+        }
+    }
+    
+    private func refreshSelection() {
+        if isJuristic {
+            currentMethod = PrayerPreferences.getJuristicMethod()
+        } else {
+            let raw = PrayerPreferences.getCalculationMethod()
+            if let method = CalculationMethod(rawValue: raw) {
+                currentMethod = method.displayName
+                // Append params for extra detail if needed, or just keep name clean
+            } else {
+                currentMethod = raw
+            }
         }
     }
 }

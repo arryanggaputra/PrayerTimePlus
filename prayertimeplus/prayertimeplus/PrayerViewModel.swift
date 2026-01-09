@@ -97,49 +97,62 @@ class PrayerViewModel: ObservableObject {
         
         // If we have valid location, use it
         if savedLat != 0.0 && savedLon != 0.0 {
-            self.latitude = savedLat
-            self.longitude = savedLon
+            await MainActor.run {
+                self.latitude = savedLat
+                self.longitude = savedLon
+            }
         }
         
-        do {
-            async let fetchedPrayers = apiService.fetchTimings(latitude: latitude, longitude: longitude)
-            // We don't necessarily need Hijri date for background fetch notification scheduling, but good to have
-            let rawPrayers = try await fetchedPrayers
-            let correctedPrayers = applyCorrections(to: rawPrayers)
-            
-            // Scheduling happens on main actor usually, but we can do it here
-            // Since this is async, we should jump to main actor if updating published properties
-            await MainActor.run {
-                self.prayers = correctedPrayers
-                self.scheduleNotifications()
-            }
-            return .newData
-        } catch {
-            print("Background fetch failed: \(error)")
-            return .failed
+        // Local calculation is fast/instant
+        await MainActor.run {
+            self.calculatePrayers()
         }
+        
+        return .newData
     }
     
+    func calculatePrayers() {
+        print("Calculating prayer times for lat: \(latitude), lon: \(longitude)")
+        let methodStr = PrayerPreferences.getCalculationMethod()
+        let juristicStr = PrayerPreferences.getJuristicMethod()
+        
+        let method = CalculationMethod(rawValue: methodStr) ?? .MWL
+        let juristic = JuristicMethod(rawValue: juristicStr) ?? .STANDARD
+        
+        let rawMap = PrayerTimeCalculator.calculate(
+            latitude: latitude,
+            longitude: longitude,
+            date: Date(),
+            method: method,
+            juristic: juristic
+        )
+        
+        let order = ["Fajr", "Sunrise", "Dhuhr", "Asr", "Maghrib", "Isha"]
+        let listItems = order.compactMap { name -> PrayerItem? in
+            guard let time = rawMap[name] else { return nil }
+            return PrayerItem(name: name, timeText: time)
+        }
+        
+        self.prayers = applyCorrections(to: listItems)
+        self.scheduleNotifications()
+    }
+
     func fetchPrayers() {
         isLoading = true
         errorMessage = nil
         
+        // Immediate calculation
+        calculatePrayers()
+        
+        // Fetch Hijri in background
         Task {
             do {
-                // Parallel fetch
-                async let fetchedPrayers = apiService.fetchTimings(latitude: latitude, longitude: longitude)
-                async let fetchedHijri = apiService.fetchHijriDate()
-                
-                let rawPrayers = try await fetchedPrayers
-                self.prayers = applyCorrections(to: rawPrayers)
-                self.hijriDate = try await fetchedHijri
-                self.scheduleNotifications()
-                self.isLoading = false
+                self.hijriDate = try await apiService.fetchHijriDate()
             } catch {
-                self.isLoading = false
-                self.errorMessage = "Failed to load data. Please check connection."
-                print("Error fetching data: \(error)")
+                print("Error fetching Hijri: \(error)")
+                // Don't show error message to user if just Hijri fails, as prayers are valid
             }
+            self.isLoading = false
         }
     }
     
