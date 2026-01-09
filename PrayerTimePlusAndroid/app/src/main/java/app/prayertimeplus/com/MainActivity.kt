@@ -53,6 +53,7 @@ class MainActivity : ComponentActivity() {
                 val locationState = vm.locationText.collectAsState(initial = "Loading location...")
                 val latitudeState = vm.latitude.collectAsState(initial = 0.0)
                 val longitudeState = vm.longitude.collectAsState(initial = 0.0)
+                val calculationMethodState = vm.calculationMethodName.collectAsState(initial = "")
 
                 var showSplash by remember { mutableStateOf(true) }
                 var isLocationDenied by remember { mutableStateOf(false) }
@@ -151,7 +152,8 @@ class MainActivity : ComponentActivity() {
                             Log.d("MainActivity", "Location text clicked - refetching location")
                             vm.fetchCurrentLocation()
                         },
-                        isLocationDenied = isLocationDenied
+                        isLocationDenied = isLocationDenied,
+                        calculationMethodName = calculationMethodState.value
                     )
                 }
             }

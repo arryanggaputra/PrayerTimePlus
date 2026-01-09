@@ -80,6 +80,7 @@ object PrayerPreferences {
 
     fun saveCorrection(context: Context, prayerName: String, minutes: Int) {
         getPreferences(context).edit().putInt(KEY_CORRECTION_PREFIX + prayerName, minutes).apply()
+        WidgetUpdateHelper.updateWidgets(context)
     }
 
     // New methods to store prayer times and Hijri date for widget sharing
@@ -136,6 +137,7 @@ object PrayerPreferences {
 
     fun saveCalculationMethod(context: Context, method: String) {
         getPreferences(context).edit().putString(KEY_CALC_METHOD, method).apply()
+        WidgetUpdateHelper.updateWidgets(context)
     }
 
     fun getJuristicMethod(context: Context): String {
@@ -144,6 +146,7 @@ object PrayerPreferences {
 
     fun saveJuristicMethod(context: Context, method: String) {
         getPreferences(context).edit().putString(KEY_JURISTIC_METHOD, method).apply()
+        WidgetUpdateHelper.updateWidgets(context)
     }
 }
 

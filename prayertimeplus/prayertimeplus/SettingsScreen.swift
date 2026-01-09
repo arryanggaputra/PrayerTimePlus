@@ -27,7 +27,7 @@ struct SettingsScreen: View {
                 
                 ScrollView {
                     VStack(alignment: .leading, spacing: 20) {
-                            .padding(.horizontal, 20)
+                            
                         
                         // Calculation Method Section
                         Text("Calculation Method")
@@ -180,6 +180,7 @@ struct SettingsScreen: View {
                         Spacer()
                     }
                     .padding(.bottom, 40)
+                    .padding(.horizontal, 20)
                 }
             }
         }

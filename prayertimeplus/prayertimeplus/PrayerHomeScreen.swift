@@ -68,6 +68,11 @@ struct HeaderView: View {
                         Text(viewModel.hijriDate ?? "—")
                             .font(.caption2)
                             .foregroundColor(.white.opacity(0.65))
+                        
+                        Text(viewModel.calculationMethodName)
+                            .font(.system(size: 10))
+                            .foregroundColor(.white.opacity(0.5))
+                            .lineLimit(1)
                     }
                     
                     Spacer()

@@ -61,6 +61,7 @@ fun PrayerHomeScreen(
     errorMessage: String? = null,
     onRetry: () -> Unit = {},
     hijriDate: String? = null,
+    calculationMethodName: String = "",
     onLocationClick: () -> Unit = {}
 ) {
 
@@ -113,6 +114,13 @@ fun PrayerHomeScreen(
                                 color = onPrimary.copy(alpha = 0.65f),
                                 fontSize = 11.sp,
                                 modifier = Modifier.offset(y = (-2).dp)
+                            )
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = calculationMethodName,
+                                color = onPrimary.copy(alpha = 0.5f),
+                                fontSize = 10.sp,
+                                lineHeight = 11.sp
                             )
                         }
                         Row(
@@ -247,6 +255,13 @@ fun PrayerHomeScreen(
                             color = onPrimary.copy(alpha = 0.65f),
                             fontSize = 11.sp,
                             modifier = Modifier.offset(y = (-2).dp)
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = calculationMethodName,
+                            color = onPrimary.copy(alpha = 0.5f),
+                            fontSize = 10.sp,
+                            lineHeight = 11.sp
                         )
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {

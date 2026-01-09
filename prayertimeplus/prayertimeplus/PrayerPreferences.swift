@@ -1,5 +1,6 @@
 import Foundation
 import CoreLocation
+import WidgetKit
 
 class PrayerPreferences {
     private static let keyCity = "city"
@@ -14,10 +15,15 @@ class PrayerPreferences {
         return UserDefaults(suiteName: suiteName) ?? .standard
     }
     
+    private static func reloadWidgets() {
+        WidgetCenter.shared.reloadAllTimelines()
+    }
+    
     static func saveLocation(city: String, country: String) {
         sharedDefaults.set(city, forKey: keyCity)
         sharedDefaults.set(country, forKey: keyCountry)
         sharedDefaults.set(false, forKey: keyUseGps)
+        reloadWidgets()
     }
     
     static func saveGpsLocation(latitude: Double, longitude: Double, city: String, country: String) {
@@ -26,6 +32,7 @@ class PrayerPreferences {
         sharedDefaults.set(city, forKey: keyCity)
         sharedDefaults.set(country, forKey: keyCountry)
         sharedDefaults.set(true, forKey: keyUseGps)
+        reloadWidgets()
     }
     
     static func getCity() -> String {
@@ -55,6 +62,7 @@ class PrayerPreferences {
     static func saveCorrection(for prayer: String, minutes: Int) {
         let key = "offset_\(prayer)"
         sharedDefaults.set(minutes, forKey: key)
+        reloadWidgets()
     }
     
     static func getCorrection(for prayer: String) -> Int {
@@ -66,6 +74,9 @@ class PrayerPreferences {
     static func saveNotificationEnabled(for prayer: String, enabled: Bool) {
         let key = "notify_\(prayer)"
         sharedDefaults.set(enabled, forKey: key)
+        // No widget update needed for notifications strictly, but harmless if we do. 
+        // User asked for "calculation method or prayer correction time".
+        // Let's stick to those to save battery/perf, but updating on notification change usually doesn't affect widget UI unless UI shows bells.
     }
     
     static func getNotificationEnabled(for prayer: String) -> Bool {
@@ -95,6 +106,7 @@ class PrayerPreferences {
     // MARK: - Calculation Methods
     static func saveCalculationMethod(_ method: String) {
         sharedDefaults.set(method, forKey: "calc_method")
+        reloadWidgets()
     }
     
     static func getCalculationMethod() -> String {
@@ -103,6 +115,7 @@ class PrayerPreferences {
     
     static func saveJuristicMethod(_ method: String) {
         sharedDefaults.set(method, forKey: "juristic_method")
+        reloadWidgets()
     }
     
     static func getJuristicMethod() -> String {

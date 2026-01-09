@@ -45,6 +45,10 @@ class PrayerViewModel(application: Application) : AndroidViewModel(application) 
     private val _locationText = MutableStateFlow("Loading location...")
     val locationText: StateFlow<String> = _locationText.asStateFlow()
 
+    // Calculation Method Name for display
+    private val _calculationMethodName = MutableStateFlow("")
+    val calculationMethodName: StateFlow<String> = _calculationMethodName.asStateFlow()
+
     // Latitude and longitude for Qibla compass
     private val _latitude = MutableStateFlow(0.0)
     val latitude: StateFlow<Double> = _latitude.asStateFlow()
@@ -285,6 +289,8 @@ class PrayerViewModel(application: Application) : AndroidViewModel(application) 
                 } catch (e: Exception) {
                     app.prayertimeplus.com.utils.JuristicMethod.STANDARD
                 }
+
+                _calculationMethodName.value = calcMethod.displayName
 
                 // Perform calculation
                 val rawMap = app.prayertimeplus.com.utils.PrayerTimeCalculator.calculate(

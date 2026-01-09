@@ -49,7 +49,8 @@ fun MainScreen(
     onLocationClick: () -> Unit = {},
     latitude: Double = 0.0,
     longitude: Double = 0.0,
-    isLocationDenied: Boolean = false
+    isLocationDenied: Boolean = false,
+    calculationMethodName: String = ""
 ) {
     var selectedTab by remember { mutableStateOf(AppScreen.PRAYER_TIMES) }
     val view = LocalView.current
@@ -125,7 +126,8 @@ fun MainScreen(
                         errorMessage = errorMessage,
                         onRetry = onRetry,
                         hijriDate = hijriDate,
-                        onLocationClick = onLocationClick
+                        onLocationClick = onLocationClick,
+                        calculationMethodName = calculationMethodName
                     )
                 }
                 AppScreen.QIBLA -> {

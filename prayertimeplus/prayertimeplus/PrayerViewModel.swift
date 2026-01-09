@@ -19,6 +19,7 @@ class PrayerViewModel: ObservableObject {
     @Published var latitude: Double = -6.2088 // Jakarta default
     @Published var longitude: Double = 106.8456
     @Published var authorizationStatus: CLAuthorizationStatus = .notDetermined
+    @Published var calculationMethodName: String = ""
     
     var isLocationDenied: Bool {
         return authorizationStatus == .denied || authorizationStatus == .restricted
@@ -118,6 +119,8 @@ class PrayerViewModel: ObservableObject {
         
         let method = CalculationMethod(rawValue: methodStr) ?? .MWL
         let juristic = JuristicMethod(rawValue: juristicStr) ?? .STANDARD
+        
+        self.calculationMethodName = method.displayName
         
         let rawMap = PrayerTimeCalculator.calculate(
             latitude: latitude,

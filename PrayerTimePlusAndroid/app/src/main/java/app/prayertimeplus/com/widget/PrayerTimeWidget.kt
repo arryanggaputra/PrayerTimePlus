@@ -381,67 +381,75 @@ class PrayerTimeWidget : AppWidgetProvider() {
     }
 
     private fun fetchPrayerTimesBlocking(context: Context): List<Pair<String, String>> {
-        var conn: HttpURLConnection? = null
         try {
-            Log.d("PrayerTimeWidget", "Fetching prayer times from API...")
+            Log.d("PrayerTimeWidget", "Calculating prayer times locally...")
 
-            val urlStr = if (PrayerPreferences.useGps(context)) {
-                // Use GPS coordinates
-                val lat = PrayerPreferences.getLatitude(context)
-                val lon = PrayerPreferences.getLongitude(context)
-                Log.d("PrayerTimeWidget", "Using GPS: lat=$lat, lon=$lon")
-                "https://api.aladhan.com/v1/timings?latitude=$lat&longitude=$lon&method=2"
+            // 1. Get Location
+            var lat = 0.0
+            var lon = 0.0
+            
+            if (PrayerPreferences.useGps(context)) {
+                lat = PrayerPreferences.getLatitude(context)
+                lon = PrayerPreferences.getLongitude(context)
             } else {
-                // Use city and country
-                val city = URLEncoder.encode(PrayerPreferences.getCity(context), "UTF-8")
-                val country = URLEncoder.encode(PrayerPreferences.getCountry(context), "UTF-8")
-                Log.d("PrayerTimeWidget", "Using City: $city, Country: $country")
-                "https://api.aladhan.com/v1/timingsByCity?city=$city&country=$country&method=2"
-            }
-
-            Log.d("PrayerTimeWidget", "API URL: $urlStr")
-
-            val url = URL(urlStr)
-            conn = (url.openConnection() as HttpURLConnection).apply {
-                requestMethod = "GET"
-                connectTimeout = 10000
-                readTimeout = 10000
-            }
-            conn.connect()
-
-            val code = conn.responseCode
-            Log.d("PrayerTimeWidget", "HTTP Response Code: $code")
-
-            if (code != 200) throw Exception("HTTP error: $code")
-
-            val body = conn.inputStream.bufferedReader().use { it.readText() }
-            Log.d("PrayerTimeWidget", "Response body length: ${body.length}")
-
-            val root = JSONObject(body)
-            val data = root.optJSONObject("data")
-            val timings = data?.optJSONObject("timings")
-
-            if (timings != null) {
-                val order = listOf("Fajr", "Sunrise", "Dhuhr", "Asr", "Maghrib", "Isha")
-                val result = order.mapNotNull { name ->
-                    val time = timings.optString(name)
-                    if (time.isNullOrEmpty()) null else {
-                        // Apply correction
-                        val correctedTime = applyCorrection(context, time.take(5), name)
-                        Pair(name, correctedTime)
-                    }
+                // If city based, we might not have lat/lon in prefs if we never fetched?
+                // Actually PrayerViewModel sets default Jakarta lat/lon if nothing else.
+                // We should try to check if lat/lon are valid in prefs.
+                lat = PrayerPreferences.getLatitude(context)
+                lon = PrayerPreferences.getLongitude(context)
+                
+                if (lat == 0.0 && lon == 0.0) {
+                     // Fallback to Jakarta
+                     lat = -6.2088
+                     lon = 106.8456
                 }
-                Log.d("PrayerTimeWidget", "Successfully parsed ${result.size} prayer times")
-                return result
             }
+            
+            Log.d("PrayerTimeWidget", "Using coordinates: lat=$lat, lon=$lon")
 
-            Log.w("PrayerTimeWidget", "No timings found in response")
-            return emptyList()
+            // 2. Get Calculation Parameters from Prefs
+            val calcMethodStr = PrayerPreferences.getCalculationMethod(context)
+            val juristicStr = PrayerPreferences.getJuristicMethod(context)
+            
+            val calcMethod = try {
+                app.prayertimeplus.com.utils.CalculationMethod.valueOf(calcMethodStr)
+            } catch (e: Exception) {
+                app.prayertimeplus.com.utils.CalculationMethod.MWL
+            }
+            
+            val juristicMethod = try {
+                app.prayertimeplus.com.utils.JuristicMethod.valueOf(juristicStr)
+            } catch (e: Exception) {
+                app.prayertimeplus.com.utils.JuristicMethod.STANDARD
+            }
+            
+            // 3. Calculate
+            val now = Calendar.getInstance()
+            val rawMap = app.prayertimeplus.com.utils.PrayerTimeCalculator.calculate(
+                lat,
+                lon,
+                now,
+                calcMethod,
+                juristicMethod
+            )
+            
+            Log.d("PrayerTimeWidget", "Calculation successful: ${rawMap.keys}")
+            
+            // 4. Format and Correct
+            val order = listOf("Fajr", "Sunrise", "Dhuhr", "Asr", "Maghrib", "Isha")
+            val result = order.mapNotNull { name ->
+                val time = rawMap[name]
+                if (time == null) null else {
+                    val correctedTime = applyCorrection(context, time, name)
+                    Pair(name, correctedTime)
+                }
+            }
+            
+            return result
+
         } catch (e: Exception) {
-            Log.e("PrayerTimeWidget", "Error fetching prayer times: ${e.message}", e)
+            Log.e("PrayerTimeWidget", "Error calculating prayer times: ${e.message}", e)
             throw e
-        } finally {
-            try { conn?.disconnect() } catch (_: Exception) {}
         }
     }
 
