@@ -204,8 +204,7 @@ class PrayerTimeWidget : AppWidgetProvider() {
         val now = Calendar.getInstance()
         val nowMinutes = now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE)
 
-        // Find next prayer - this will ALWAYS re-calculate based on current time
-        // So if we're past Sunrise (e.g. 06:00), it will correctly find Dhuhr as next
+        // Find next prayer
         val nextPrayerIndex = prayerTimes.indexOfFirst { (_, time) ->
             timeToMinutes(time) > nowMinutes
         }
@@ -308,8 +307,9 @@ class PrayerTimeWidget : AppWidgetProvider() {
 
                 if (containerId != null && timeTextViewId != null && labelTextViewId != null) {
                     if (isCurrentPrayer) {
-                        // Highlight current prayer with semi-transparent white (glassy effect)
-                        views.setInt(containerId, "setBackgroundColor", 0x33FFFFFF.toInt())
+                        // Highlight current prayer with semi-transparent GREEN (active color)
+                        // 0x33 alpha with 039E8C RGB
+                        views.setInt(containerId, "setBackgroundColor", 0x33039E8C.toInt())
                         // Set text color to white
                         views.setTextColor(timeTextViewId, 0xFFFFFFFF.toInt())
                         views.setTextColor(labelTextViewId, 0xFFFFFFFF.toInt())
@@ -317,9 +317,9 @@ class PrayerTimeWidget : AppWidgetProvider() {
                     } else {
                         // Reset background for others (transparent)
                         views.setInt(containerId, "setBackgroundColor", 0x00000000)
-                        // Set text color to white/light gray for inactive prayers
-                        views.setTextColor(timeTextViewId, 0xFFFFFFFF.toInt())
-                        views.setTextColor(labelTextViewId, 0xFFFFFFFF.toInt())
+                        // Set text color to Inactive (#f9f9f9)
+                        views.setTextColor(timeTextViewId, 0xFFF9F9F9.toInt())
+                        views.setTextColor(labelTextViewId, 0xFFF9F9F9.toInt())
                     }
                 }
             }

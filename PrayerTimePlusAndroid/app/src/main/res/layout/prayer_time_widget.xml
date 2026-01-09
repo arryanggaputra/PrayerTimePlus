@@ -6,7 +6,7 @@
     android:orientation="vertical"
     android:background="@drawable/widget_background">
 
-    <!-- ================= TOP SECTION ================= -->
+    <!-- ================= TOP SECTION (Side-by-Side) ================= -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -21,14 +21,50 @@
             android:layout_weight="1"
             android:orientation="vertical">
 
-            <TextView
-                android:id="@+id/widget_prayer_name"
+            <LinearLayout
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Fajr"
-                android:textColor="#FFFFFF"
-                android:textSize="12sp"
-                android:textStyle="bold" />
+                android:orientation="horizontal"
+                android:gravity="center_vertical">
+
+                <TextView
+                    android:id="@+id/widget_prayer_name"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Fajr"
+                    android:textColor="@color/widget_accent_green"
+                    android:textSize="12sp"
+                    android:fontFamily="sans-serif-medium"
+                    android:textStyle="bold" />
+
+
+                <View
+                    android:layout_width="0dp"
+                    android:layout_height="0dp"
+                    android:layout_weight="1" />
+
+                <ImageView
+                    android:id="@+id/widget_location_icon"
+                    android:layout_width="12dp"
+                    android:layout_height="12dp"
+                    android:src="@drawable/ic_location"
+                    android:tint="#DDFFFFFF"
+                    android:layout_marginEnd="4dp" />
+
+                <TextView
+                    android:id="@+id/widget_location"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:maxWidth="100dp"
+                    android:maxLines="1"
+                    android:text="Kabupaten Bandung"
+                    android:textColor="#DDFFFFFF"
+                    android:textSize="10sp" />
+
+            </LinearLayout>
+
+
 
             <TextView
                 android:id="@+id/widget_prayer_time"
@@ -37,7 +73,7 @@
                 android:text="04.14"
                 android:textColor="#FFFFFF"
                 android:textSize="42sp"
-                android:fontFamily="serif"
+                android:fontFamily="sans-serif-medium"
                 android:layout_marginTop="0dp" />
 
             <TextView
@@ -51,41 +87,10 @@
         </LinearLayout>
 
         <!-- RIGHT CONTENT -->
-        <LinearLayout
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:gravity="center_vertical">
 
-            <ImageView
-                android:id="@+id/widget_location_icon"
-                android:layout_width="12dp"
-                android:layout_height="12dp"
-                android:src="@drawable/ic_location"
-                android:tint="#DDFFFFFF"
-                android:layout_marginEnd="4dp" />
 
-        </LinearLayout>
 
-        <TextView
-            android:id="@+id/widget_location"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:ellipsize="end"
-            android:maxWidth="100dp"
-            android:maxLines="1"
-            android:text="Kabupaten Bandung"
-            android:textColor="#DDFFFFFF"
-            android:textSize="10sp" />
     </LinearLayout>
-
-    <!-- SPACER - pushes prayer times to bottom (flex justify-between equivalent) -->
-
-    <!-- ================= PRAYER TIMES ROW ================= -->
-    <FrameLayout
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1" />
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -99,7 +104,6 @@
             android:orientation="horizontal"
             android:background="#1A000000">
 
-                <!-- FAJ -->
                 <!-- FAJ -->
                 <LinearLayout
                     android:id="@+id/widget_prayer_container_0"
@@ -117,7 +121,7 @@
                         android:layout_height="wrap_content"
                         android:text="FAJ"
                         android:textSize="11sp"
-                        android:fontFamily="serif"
+                        android:fontFamily="sans-serif-medium"
                         android:textStyle="bold"
                         android:textColor="#f9f9f9" />
 
@@ -127,7 +131,7 @@
                         android:layout_height="wrap_content"
                         android:text="04.13"
                         android:textSize="13sp"
-                        android:fontFamily="serif"
+                        android:fontFamily="sans-serif-medium"
                         android:textColor="#f9f9f9" />
                 </LinearLayout>
 
@@ -155,7 +159,7 @@
                         android:layout_height="wrap_content"
                         android:text="SUN"
                         android:textSize="11sp"
-                        android:fontFamily="serif"
+                        android:fontFamily="sans-serif-medium"
                         android:textStyle="bold"
                         android:textColor="#f9f9f9" />
 
@@ -165,7 +169,7 @@
                         android:layout_height="wrap_content"
                         android:text="05.36"
                         android:textSize="13sp"
-                        android:fontFamily="serif"
+                        android:fontFamily="sans-serif-medium"
                         android:textColor="#f9f9f9" />
                 </LinearLayout>
 
@@ -193,7 +197,7 @@
                         android:layout_height="wrap_content"
                         android:text="DHU"
                         android:textSize="11sp"
-                        android:fontFamily="serif"
+                        android:fontFamily="sans-serif-medium"
                         android:textStyle="bold"
                         android:textColor="#f9f9f9" />
 
@@ -203,7 +207,7 @@
                         android:layout_height="wrap_content"
                         android:text="11.56"
                         android:textSize="13sp"
-                        android:fontFamily="serif"
+                        android:fontFamily="sans-serif-medium"
                         android:textColor="#f9f9f9" />
                 </LinearLayout>
 
@@ -231,7 +235,7 @@
                         android:layout_height="wrap_content"
                         android:text="ASR"
                         android:textSize="11sp"
-                        android:fontFamily="serif"
+                        android:fontFamily="sans-serif-medium"
                         android:textStyle="bold"
                         android:textColor="#f9f9f9" />
 
@@ -241,7 +245,7 @@
                         android:layout_height="wrap_content"
                         android:text="15.21"
                         android:textSize="13sp"
-                        android:fontFamily="serif"
+                        android:fontFamily="sans-serif-medium"
                         android:textColor="#f9f9f9" />
                 </LinearLayout>
 
@@ -269,7 +273,7 @@
                         android:layout_height="wrap_content"
                         android:text="MAG"
                         android:textSize="11sp"
-                        android:fontFamily="serif"
+                        android:fontFamily="sans-serif-medium"
                         android:textStyle="bold"
                         android:textColor="#f9f9f9" />
 
@@ -279,7 +283,7 @@
                         android:layout_height="wrap_content"
                         android:text="18.10"
                         android:textSize="13sp"
-                        android:fontFamily="serif"
+                        android:fontFamily="sans-serif-medium"
                         android:textColor="#f9f9f9" />
                 </LinearLayout>
 
@@ -307,7 +311,7 @@
                         android:layout_height="wrap_content"
                         android:text="ISH"
                         android:textSize="11sp"
-                        android:fontFamily="serif"
+                        android:fontFamily="sans-serif-medium"
                         android:textStyle="bold"
                         android:textColor="#f9f9f9" />
 
@@ -317,7 +321,7 @@
                         android:layout_height="wrap_content"
                         android:text="19.27"
                         android:textSize="13sp"
-                        android:fontFamily="serif"
+                        android:fontFamily="sans-serif-medium"
                         android:textColor="#f9f9f9" />
                 </LinearLayout>
 

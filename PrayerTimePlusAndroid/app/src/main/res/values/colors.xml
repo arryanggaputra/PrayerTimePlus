@@ -7,4 +7,12 @@
     <color name="teal_700">#FF018786</color>
     <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>
+    
+    <!-- Widget Colors (iOS Match) -->
+    <color name="widget_active_green">#039e8c</color>
+    <color name="widget_accent_green">#80E2D6</color>
+    <color name="widget_text_inactive">#f9f9f9</color>
+    <color name="widget_gradient_start">#075E54</color>
+    <color name="widget_gradient_end">#128C7E</color>
+    <color name="widget_divider">#1AFFFFFF</color>
 </resources>
