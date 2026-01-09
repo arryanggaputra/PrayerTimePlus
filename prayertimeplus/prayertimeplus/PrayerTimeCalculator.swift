@@ -48,6 +48,7 @@ struct CalculationParameters {
     var maghribAngle: Double = 0.0
     var maghribInterval: Int = 0
     let method: CalculationMethod
+    var adjustments: [String: Int] = [:]
 }
 
 class PrayerTimeCalculator {
@@ -63,7 +64,7 @@ class PrayerTimeCalculator {
         case .JAFARI: return CalculationParameters(fajrAngle: 16.0, ishaAngle: 14.0, maghribAngle: 4.0, method: method)
         case .FRANCE: return CalculationParameters(fajrAngle: 12.0, ishaAngle: 12.0, method: method)
         case .RUSSIA: return CalculationParameters(fajrAngle: 16.0, ishaAngle: 15.0, method: method)
-        case .INDONESIA: return CalculationParameters(fajrAngle: 20.0, ishaAngle: 18.0, maghribInterval: 2, method: method)
+        case .INDONESIA: return CalculationParameters(fajrAngle: 20.0, ishaAngle: 18.0, method: method, adjustments: ["Fajr": 2, "Sunrise": 2, "Dhuhr": 2, "Asr": 2, "Maghrib": 2, "Isha": 2])
         case .MALAYSIA: return CalculationParameters(fajrAngle: 20.0, ishaAngle: 18.0, maghribInterval: 2, method: method)
         case .SINGAPORE: return CalculationParameters(fajrAngle: 20.0, ishaAngle: 18.0, maghribInterval: 2, method: method)
         }
@@ -137,12 +138,12 @@ class PrayerTimeCalculator {
         }
         
         return [
-            "Fajr": format(times["Fajr"] ?? 0),
-            "Sunrise": format(times["Sunrise"] ?? 0),
-            "Dhuhr": format(times["Dhuhr"] ?? 0),
-            "Asr": format(times["Asr"] ?? 0),
-            "Maghrib": format(times["Maghrib"] ?? 0),
-            "Isha": format(times["Isha"] ?? 0)
+            "Fajr": format((times["Fajr"] ?? 0) + Double(params.adjustments["Fajr"] ?? 0) / 60.0),
+            "Sunrise": format((times["Sunrise"] ?? 0) + Double(params.adjustments["Sunrise"] ?? 0) / 60.0),
+            "Dhuhr": format((times["Dhuhr"] ?? 0) + Double(params.adjustments["Dhuhr"] ?? 0) / 60.0),
+            "Asr": format((times["Asr"] ?? 0) + Double(params.adjustments["Asr"] ?? 0) / 60.0),
+            "Maghrib": format((times["Maghrib"] ?? 0) + Double(params.adjustments["Maghrib"] ?? 0) / 60.0),
+            "Isha": format((times["Isha"] ?? 0) + Double(params.adjustments["Isha"] ?? 0) / 60.0)
         ]
     }
     

@@ -43,7 +43,8 @@ data class CalculationParameters(
     val ishaInterval: Int = 0, // Minutes after Maghrib (if angle is 0)
     val maghribAngle: Double = 0.0, // 0 usually imports sunset, but some methods usage angle
     val maghribInterval: Int = 0, // Minutes after Sunset
-    val method: CalculationMethod
+    val method: CalculationMethod,
+    val adjustments: Map<String, Int> = emptyMap()
 )
 
 object PrayerTimeCalculator {
@@ -63,7 +64,18 @@ object PrayerTimeCalculator {
             CalculationMethod.JAFARI -> CalculationParameters(16.0, 14.0, maghribAngle = 4.0, method = method)
             CalculationMethod.FRANCE -> CalculationParameters(12.0, 12.0, method = method)
             CalculationMethod.RUSSIA -> CalculationParameters(16.0, 15.0, method = method)
-            CalculationMethod.INDONESIA -> CalculationParameters(20.0, 18.0, maghribInterval = 2, method = method) // Kemenag uses 20/18 usually, maghrib +2m
+            CalculationMethod.INDONESIA -> CalculationParameters(
+                20.0, 18.0, 
+                method = method,
+                adjustments = mapOf(
+                    "Fajr" to 2, 
+                    "Sunrise" to 2, 
+                    "Dhuhr" to 2, 
+                    "Asr" to 2, 
+                    "Maghrib" to 2, 
+                    "Isha" to 2
+                )
+            )
             CalculationMethod.MALAYSIA -> CalculationParameters(20.0, 18.0, maghribInterval = 2, method = method) // Often 20, 18 or 19
             CalculationMethod.SINGAPORE -> CalculationParameters(20.0, 18.0, maghribInterval = 2, method = method)
         }
@@ -197,12 +209,12 @@ object PrayerTimeCalculator {
         }
 
         return mapOf(
-            "Fajr" to formatter(times["Fajr"]!!),
-            "Sunrise" to formatter(times["Sunrise"]!!),
-            "Dhuhr" to formatter(times["Dhuhr"]!!),
-            "Asr" to formatter(times["Asr"]!!),
-            "Maghrib" to formatter(times["Maghrib"]!!),
-            "Isha" to formatter(times["Isha"]!!)
+            "Fajr" to formatter((times["Fajr"] ?: 0.0) + (params.adjustments["Fajr"] ?: 0) / 60.0),
+            "Sunrise" to formatter((times["Sunrise"] ?: 0.0) + (params.adjustments["Sunrise"] ?: 0) / 60.0),
+            "Dhuhr" to formatter((times["Dhuhr"] ?: 0.0) + (params.adjustments["Dhuhr"] ?: 0) / 60.0),
+            "Asr" to formatter((times["Asr"] ?: 0.0) + (params.adjustments["Asr"] ?: 0) / 60.0),
+            "Maghrib" to formatter((times["Maghrib"] ?: 0.0) + (params.adjustments["Maghrib"] ?: 0) / 60.0),
+            "Isha" to formatter((times["Isha"] ?: 0.0) + (params.adjustments["Isha"] ?: 0) / 60.0)
         )
     }
 
