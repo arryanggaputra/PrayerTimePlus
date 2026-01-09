@@ -1,0 +1,514 @@
+package app.prayertimeplus.com.widget
+
+import android.app.AlarmManager
+import android.app.PendingIntent
+import android.appwidget.AppWidgetManager
+import android.appwidget.AppWidgetProvider
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.os.SystemClock
+import android.util.Log
+import android.widget.RemoteViews
+import app.prayertimeplus.com.MainActivity
+import app.prayertimeplus.com.R
+import app.prayertimeplus.com.utils.PrayerPreferences
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancel
+import org.json.JSONArray
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLEncoder
+import java.util.*
+
+class PrayerTimeWidget : AppWidgetProvider() {
+
+    companion object {
+        private const val ACTION_UPDATE = "app.prayertimeplus.com.widget.UPDATE"
+        private val scope = CoroutineScope(Dispatchers.IO + Job())
+    }
+
+    override fun onUpdate(
+        context: Context,
+        appWidgetManager: AppWidgetManager,
+        appWidgetIds: IntArray
+    ) {
+        Log.d("PrayerTimeWidget", "onUpdate called for ${appWidgetIds.size} widgets")
+
+        for (appWidgetId in appWidgetIds) {
+            updateAppWidget(context, appWidgetManager, appWidgetId)
+        }
+
+        // Schedule next update in 1 minute
+        scheduleNextUpdate(context)
+    }
+
+    override fun onEnabled(context: Context) {
+        Log.d("PrayerTimeWidget", "Widget enabled - scheduling updates")
+        scheduleNextUpdate(context)
+    }
+
+    override fun onDisabled(context: Context) {
+        Log.d("PrayerTimeWidget", "Widget disabled - cancelling updates")
+        cancelScheduledUpdates(context)
+        scope.cancel()
+    }
+
+    override fun onReceive(context: Context, intent: Intent) {
+        super.onReceive(context, intent)
+
+        Log.d("PrayerTimeWidget", "onReceive: ${intent.action}")
+
+        if (intent.action == ACTION_UPDATE || intent.action == AppWidgetManager.ACTION_APPWIDGET_UPDATE) {
+            val appWidgetManager = AppWidgetManager.getInstance(context)
+            val appWidgetIds = appWidgetManager.getAppWidgetIds(
+                ComponentName(context, PrayerTimeWidget::class.java)
+            )
+            Log.d("PrayerTimeWidget", "Triggering update for ${appWidgetIds.size} widgets")
+            onUpdate(context, appWidgetManager, appWidgetIds)
+        }
+    }
+
+    private fun scheduleNextUpdate(context: Context) {
+        try {
+            val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+            val intent = Intent(context, PrayerTimeWidget::class.java).apply {
+                action = ACTION_UPDATE
+            }
+            val pendingIntent = PendingIntent.getBroadcast(
+                context,
+                0,
+                intent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+
+            // Use setInexactRepeating for better battery efficiency and no permission required
+            val triggerTime = SystemClock.elapsedRealtime() + 60000 // 1 minute from now
+            val intervalMillis = 60000L // Repeat every 1 minute
+
+            alarmManager.setInexactRepeating(
+                AlarmManager.ELAPSED_REALTIME,
+                triggerTime,
+                intervalMillis,
+                pendingIntent
+            )
+
+            Log.d("PrayerTimeWidget", "Next update scheduled (repeating every 1 minute)")
+        } catch (e: Exception) {
+            Log.e("PrayerTimeWidget", "Failed to schedule update", e)
+        }
+    }
+
+    private fun cancelScheduledUpdates(context: Context) {
+        try {
+            val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+            val intent = Intent(context, PrayerTimeWidget::class.java).apply {
+                action = ACTION_UPDATE
+            }
+            val pendingIntent = PendingIntent.getBroadcast(
+                context,
+                0,
+                intent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            alarmManager.cancel(pendingIntent)
+            Log.d("PrayerTimeWidget", "Scheduled updates cancelled")
+        } catch (e: Exception) {
+            Log.e("PrayerTimeWidget", "Failed to cancel updates", e)
+        }
+    }
+
+    private fun updateAppWidget(
+        context: Context,
+        appWidgetManager: AppWidgetManager,
+        appWidgetId: Int
+    ) {
+        Log.d("PrayerTimeWidget", "Updating widget $appWidgetId")
+
+        val views = RemoteViews(context.packageName, R.layout.prayer_time_widget)
+
+        // Set up click intent to open main app
+        // Use flags to prevent multiple instances stacking in back stack
+        val intent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+        }
+        val pendingIntent = PendingIntent.getActivity(
+            context,
+            0,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        views.setOnClickPendingIntent(R.id.widget_container, pendingIntent)
+
+        // Try to load cached prayer times first
+        val cachedPrayerTimes = loadCachedPrayerTimes(context)
+        val cachedHijriDate = loadCachedHijriDate(context)
+
+        if (cachedPrayerTimes.isNotEmpty()) {
+            // We have cached data - display it immediately
+            Log.d("PrayerTimeWidget", "Using cached prayer times (${cachedPrayerTimes.size} prayers)")
+            displayPrayerTimes(context, views, cachedPrayerTimes, cachedHijriDate, appWidgetManager, appWidgetId)
+        } else {
+            // No cached data - show loading state
+            Log.d("PrayerTimeWidget", "No cached data - showing loading state")
+            views.setTextViewText(R.id.widget_prayer_name, "Loading")
+            views.setTextViewText(R.id.widget_prayer_time, "--:--")
+            views.setTextViewText(R.id.widget_countdown, "Please wait...")
+            views.setTextViewText(R.id.widget_location, "Loading...")
+            appWidgetManager.updateAppWidget(appWidgetId, views)
+        }
+
+        // Fetch fresh data in background
+        Thread {
+            try {
+                Log.d("PrayerTimeWidget", "Starting background fetch for fresh data...")
+                val prayerTimes = fetchPrayerTimesBlocking(context)
+                val hijriDate = fetchHijriDateBlocking()
+
+                if (prayerTimes.isNotEmpty()) {
+                    // Save to cache for next time
+                    savePrayerTimesToCache(context, prayerTimes, hijriDate)
+
+                    // Update widget with fresh data
+                    displayPrayerTimes(context, views, prayerTimes, hijriDate, appWidgetManager, appWidgetId)
+                    Log.d("PrayerTimeWidget", "Widget updated with fresh data")
+                }
+            } catch (e: Exception) {
+                Log.e("PrayerTimeWidget", "Failed to fetch fresh data", e)
+                e.printStackTrace()
+
+                // If we don't have cached data, show error
+                if (cachedPrayerTimes.isEmpty()) {
+                    views.setTextViewText(R.id.widget_prayer_name, "Error")
+                    views.setTextViewText(R.id.widget_prayer_time, "--:--")
+                    views.setTextViewText(R.id.widget_countdown, "Tap to retry")
+                    views.setTextViewText(R.id.widget_location, "Error: ${e.message}")
+                    appWidgetManager.updateAppWidget(appWidgetId, views)
+                }
+                // If we have cached data, just keep showing it (already displayed above)
+            }
+        }.start()
+    }
+
+    private fun displayPrayerTimes(
+        context: Context,
+        views: RemoteViews,
+        prayerTimes: List<Pair<String, String>>,
+        hijriDate: String?,
+        appWidgetManager: AppWidgetManager,
+        appWidgetId: Int
+    ) {
+        val now = Calendar.getInstance()
+        val nowMinutes = now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE)
+
+        // Find next prayer - this will ALWAYS re-calculate based on current time
+        // So if we're past Sunrise (e.g. 06:00), it will correctly find Dhuhr as next
+        val nextPrayerIndex = prayerTimes.indexOfFirst { (_, time) ->
+            timeToMinutes(time) > nowMinutes
+        }
+
+        // If no prayer found after current time, next prayer is tomorrow's first prayer (Fajr)
+        val nextIndex = if (nextPrayerIndex == -1) 0 else nextPrayerIndex
+        val nextPrayer = prayerTimes.getOrNull(nextIndex)
+
+        Log.d("PrayerTimeWidget", "Current time: ${now.get(Calendar.HOUR_OF_DAY)}:${now.get(Calendar.MINUTE)} ($nowMinutes minutes)")
+        Log.d("PrayerTimeWidget", "Next prayer index: $nextIndex, prayer: ${nextPrayer?.first}")
+
+        if (nextPrayer != null) {
+            // Calculate countdown
+            val (prayerName, prayerTime) = nextPrayer
+            val nextMinutes = timeToMinutes(prayerTime)
+            val diffMinutes = if (nextMinutes > nowMinutes) {
+                nextMinutes - nowMinutes
+            } else {
+                (24 * 60) - nowMinutes + nextMinutes
+            }
+
+            val hours = diffMinutes / 60
+            val minutes = diffMinutes % 60
+            val countdown = String.format(Locale.getDefault(), "In %d hrs, %d min", hours, minutes)
+
+            // Combine prayer name with Hijri date
+            val prayerTitle = if (hijriDate != null) {
+                "$prayerName - $hijriDate"
+            } else {
+                prayerName
+            }
+
+            // Update next prayer (main display)
+            views.setTextViewText(R.id.widget_prayer_name, prayerTitle)
+            views.setTextViewText(R.id.widget_prayer_time, prayerTime)
+            views.setTextViewText(R.id.widget_countdown, countdown)
+
+            // Update location from SharedPreferences
+            val city = PrayerPreferences.getCity(context)
+            val locationText = city
+            views.setTextViewText(R.id.widget_location, locationText)
+
+            // Find CURRENT prayer (the one we're currently in, not the next one)
+            // Current prayer is the last one that has passed
+            val currentPrayerIndex = prayerTimes.indexOfLast { (_, time) ->
+                timeToMinutes(time) <= nowMinutes
+            }
+
+            Log.d("PrayerTimeWidget", "Current prayer index (in progress): $currentPrayerIndex")
+
+            // Update all prayer times in the bottom row and highlight current prayer
+            prayerTimes.forEachIndexed { index, (_, time) ->
+                val isCurrentPrayer = index == currentPrayerIndex
+
+                // Set prayer time text
+                when (index) {
+                    0 -> views.setTextViewText(R.id.widget_prayer_time_0, time)
+                    1 -> views.setTextViewText(R.id.widget_prayer_time_1, time)
+                    2 -> views.setTextViewText(R.id.widget_prayer_time_2, time)
+                    3 -> views.setTextViewText(R.id.widget_prayer_time_3, time)
+                    4 -> views.setTextViewText(R.id.widget_prayer_time_4, time)
+                    5 -> views.setTextViewText(R.id.widget_prayer_time_5, time)
+                }
+
+                // Get the container, time TextView, and label TextView IDs
+                val containerId = when (index) {
+                    0 -> R.id.widget_prayer_container_0
+                    1 -> R.id.widget_prayer_container_1
+                    2 -> R.id.widget_prayer_container_2
+                    3 -> R.id.widget_prayer_container_3
+                    4 -> R.id.widget_prayer_container_4
+                    5 -> R.id.widget_prayer_container_5
+                    else -> null
+                }
+
+                val timeTextViewId = when (index) {
+                    0 -> R.id.widget_prayer_time_0
+                    1 -> R.id.widget_prayer_time_1
+                    2 -> R.id.widget_prayer_time_2
+                    3 -> R.id.widget_prayer_time_3
+                    4 -> R.id.widget_prayer_time_4
+                    5 -> R.id.widget_prayer_time_5
+                    else -> null
+                }
+
+                val labelTextViewId = when (index) {
+                    0 -> R.id.widget_prayer_label_0
+                    1 -> R.id.widget_prayer_label_1
+                    2 -> R.id.widget_prayer_label_2
+                    3 -> R.id.widget_prayer_label_3
+                    4 -> R.id.widget_prayer_label_4
+                    5 -> R.id.widget_prayer_label_5
+                    else -> null
+                }
+
+                if (containerId != null && timeTextViewId != null && labelTextViewId != null) {
+                    if (isCurrentPrayer) {
+                        // Highlight current prayer with green background
+                        views.setInt(containerId, "setBackgroundColor", 0xFF039e8c.toInt())
+                        // Set text color to white for visibility on green background
+                        views.setTextColor(timeTextViewId, 0xFFFFFFFF.toInt())
+                        views.setTextColor(labelTextViewId, 0xFFFFFFFF.toInt())
+                        Log.d("PrayerTimeWidget", "Highlighting prayer $index as current")
+                    } else {
+                        // Reset background for others (transparent)
+                        views.setInt(containerId, "setBackgroundColor", 0x00000000)
+                        // Set text color to light gray for inactive prayers
+                        views.setTextColor(timeTextViewId, 0xFFF9F9F9.toInt())
+                        views.setTextColor(labelTextViewId, 0xFFF9F9F9.toInt())
+                    }
+                }
+            }
+
+            appWidgetManager.updateAppWidget(appWidgetId, views)
+
+            // Note: We rely on regular ~1 minute updates for prayer time changes
+            // This is more battery-efficient than scheduling exact alarms at each prayer time
+            // Prayer time changes will be detected within 1 minute, which is acceptable for a widget
+        }
+    }
+
+    private fun savePrayerTimesToCache(context: Context, prayerTimes: List<Pair<String, String>>, hijriDate: String?) {
+        try {
+            val prefs = context.getSharedPreferences("widget_cache", Context.MODE_PRIVATE)
+            val editor = prefs.edit()
+
+            // Convert prayer times to JSON array
+            val jsonArray = JSONArray()
+            prayerTimes.forEach { (name, time) ->
+                val obj = JSONObject()
+                obj.put("name", name)
+                obj.put("time", time)
+                jsonArray.put(obj)
+            }
+
+            editor.putString("prayer_times", jsonArray.toString())
+            editor.putString("hijri_date", hijriDate)
+            editor.putLong("cache_timestamp", System.currentTimeMillis())
+            editor.apply()
+
+            Log.d("PrayerTimeWidget", "Saved ${prayerTimes.size} prayer times to cache")
+        } catch (e: Exception) {
+            Log.e("PrayerTimeWidget", "Failed to save to cache", e)
+        }
+    }
+
+    private fun loadCachedPrayerTimes(context: Context): List<Pair<String, String>> {
+        try {
+            val prefs = context.getSharedPreferences("widget_cache", Context.MODE_PRIVATE)
+            val jsonString = prefs.getString("prayer_times", null) ?: return emptyList()
+            val cacheTimestamp = prefs.getLong("cache_timestamp", 0)
+
+            // Check if cache is less than 24 hours old
+            val cacheAge = System.currentTimeMillis() - cacheTimestamp
+            if (cacheAge > 24 * 60 * 60 * 1000) {
+                Log.d("PrayerTimeWidget", "Cache is too old (${cacheAge / 1000 / 60 / 60} hours), ignoring")
+                return emptyList()
+            }
+
+            val jsonArray = JSONArray(jsonString)
+            val result = mutableListOf<Pair<String, String>>()
+
+            for (i in 0 until jsonArray.length()) {
+                val obj = jsonArray.getJSONObject(i)
+                val name = obj.getString("name")
+                val time = obj.getString("time")
+                result.add(Pair(name, time))
+            }
+
+            Log.d("PrayerTimeWidget", "Loaded ${result.size} prayer times from cache (age: ${cacheAge / 1000 / 60} minutes)")
+            return result
+        } catch (e: Exception) {
+            Log.e("PrayerTimeWidget", "Failed to load from cache", e)
+            return emptyList()
+        }
+    }
+
+    private fun loadCachedHijriDate(context: Context): String? {
+        try {
+            val prefs = context.getSharedPreferences("widget_cache", Context.MODE_PRIVATE)
+            return prefs.getString("hijri_date", null)
+        } catch (e: Exception) {
+            return null
+        }
+    }
+
+    private fun timeToMinutes(time: String): Int {
+        val parts = time.split(':')
+        return (parts.getOrNull(0)?.toIntOrNull() ?: 0) * 60 +
+               (parts.getOrNull(1)?.toIntOrNull() ?: 0)
+    }
+
+    private fun fetchPrayerTimesBlocking(context: Context): List<Pair<String, String>> {
+        var conn: HttpURLConnection? = null
+        try {
+            Log.d("PrayerTimeWidget", "Fetching prayer times from API...")
+
+            val urlStr = if (PrayerPreferences.useGps(context)) {
+                // Use GPS coordinates
+                val lat = PrayerPreferences.getLatitude(context)
+                val lon = PrayerPreferences.getLongitude(context)
+                Log.d("PrayerTimeWidget", "Using GPS: lat=$lat, lon=$lon")
+                "https://api.aladhan.com/v1/timings?latitude=$lat&longitude=$lon&method=2"
+            } else {
+                // Use city and country
+                val city = URLEncoder.encode(PrayerPreferences.getCity(context), "UTF-8")
+                val country = URLEncoder.encode(PrayerPreferences.getCountry(context), "UTF-8")
+                Log.d("PrayerTimeWidget", "Using City: $city, Country: $country")
+                "https://api.aladhan.com/v1/timingsByCity?city=$city&country=$country&method=2"
+            }
+
+            Log.d("PrayerTimeWidget", "API URL: $urlStr")
+
+            val url = URL(urlStr)
+            conn = (url.openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"
+                connectTimeout = 10000
+                readTimeout = 10000
+            }
+            conn.connect()
+
+            val code = conn.responseCode
+            Log.d("PrayerTimeWidget", "HTTP Response Code: $code")
+
+            if (code != 200) throw Exception("HTTP error: $code")
+
+            val body = conn.inputStream.bufferedReader().use { it.readText() }
+            Log.d("PrayerTimeWidget", "Response body length: ${body.length}")
+
+            val root = JSONObject(body)
+            val data = root.optJSONObject("data")
+            val timings = data?.optJSONObject("timings")
+
+            if (timings != null) {
+                val order = listOf("Fajr", "Sunrise", "Dhuhr", "Asr", "Maghrib", "Isha")
+                val result = order.mapNotNull { name ->
+                    val time = timings.optString(name)
+                    if (time.isNullOrEmpty()) null else Pair(name, time.take(5))
+                }
+                Log.d("PrayerTimeWidget", "Successfully parsed ${result.size} prayer times")
+                return result
+            }
+
+            Log.w("PrayerTimeWidget", "No timings found in response")
+            return emptyList()
+        } catch (e: Exception) {
+            Log.e("PrayerTimeWidget", "Error fetching prayer times: ${e.message}", e)
+            throw e
+        } finally {
+            try { conn?.disconnect() } catch (_: Exception) {}
+        }
+    }
+
+    private fun fetchHijriDateBlocking(): String? {
+        var conn: HttpURLConnection? = null
+        try {
+            val now = Calendar.getInstance()
+            val day = now.get(Calendar.DAY_OF_MONTH)
+            val month = now.get(Calendar.MONTH) + 1
+            val year = now.get(Calendar.YEAR)
+            val dateStr = String.format(Locale.getDefault(), "%02d-%02d-%04d", day, month, year)
+
+            Log.d("PrayerTimeWidget", "Fetching Hijri date for: $dateStr")
+
+            val urlStr = "https://api.aladhan.com/v1/gToH/$dateStr"
+            val url = URL(urlStr)
+            conn = (url.openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"
+                connectTimeout = 5000
+                readTimeout = 5000
+            }
+            conn.connect()
+
+            val code = conn.responseCode
+            if (code != 200) {
+                Log.w("PrayerTimeWidget", "Hijri API returned code: $code")
+                return null
+            }
+
+            val body = conn.inputStream.bufferedReader().use { it.readText() }
+            val root = JSONObject(body)
+            val data = root.optJSONObject("data")
+            val hijriObj = data?.optJSONObject("hijri")
+
+            if (hijriObj != null) {
+                val hDay = hijriObj.optString("day")
+                val hMonthObj = hijriObj.optJSONObject("month")
+                val hMonthName = hMonthObj?.optString("en") ?: ""
+
+                if (hDay.isNotEmpty() && hMonthName.isNotEmpty()) {
+                    val hijriDate = "$hDay $hMonthName"
+                    Log.d("PrayerTimeWidget", "Hijri date: $hijriDate")
+                    return hijriDate
+                }
+            }
+
+            return null
+        } catch (e: Exception) {
+            Log.e("PrayerTimeWidget", "Error fetching Hijri date: ${e.message}")
+            return null
+        } finally {
+            try { conn?.disconnect() } catch (_: Exception) {}
+        }
+    }
+}
+

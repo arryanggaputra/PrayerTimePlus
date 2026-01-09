@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">Prayer Time Plus</string>
+    <string name="widget_description">Shows next prayer time and countdown</string>
+</resources>

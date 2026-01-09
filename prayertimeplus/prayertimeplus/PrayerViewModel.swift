@@ -1,0 +1,199 @@
+import Foundation
+import SwiftUI
+import Combine
+import CoreLocation
+
+@MainActor
+class PrayerViewModel: ObservableObject {
+    // API & Location
+    private let apiService = APIService()
+    private let locationManager = LocationManager()
+    private var cancellables = Set<AnyCancellable>()
+    
+    // State
+    @Published var prayers: [PrayerItem] = []
+    @Published var isLoading = false
+    @Published var errorMessage: String?
+    @Published var hijriDate: String?
+    @Published var locationText: String = "Loading..."
+    @Published var latitude: Double = -6.2088 // Jakarta default
+    @Published var longitude: Double = 106.8456
+    @Published var authorizationStatus: CLAuthorizationStatus = .notDetermined
+    
+    var isLocationDenied: Bool {
+        return authorizationStatus == .denied || authorizationStatus == .restricted
+    }
+    
+    // Timer
+    @Published var timeNow = Date()
+    private var timer: AnyCancellable?
+    
+    init() {
+        setupTimer()
+        setupLocation()
+        NotificationManager.shared.requestAuthorization()
+    }
+    
+    private func setupTimer() {
+        timer = Timer.publish(every: 1.0, on: .main, in: .common)
+            .autoconnect()
+            .sink { [weak self] _ in
+                self?.timeNow = Date()
+            }
+    }
+    
+    private func setupLocation() {
+        // Load saved preferences first
+        let (savedLat, savedLon) = PrayerPreferences.getLocation()
+        let savedCity = PrayerPreferences.getCity()
+        let savedCountry = PrayerPreferences.getCountry()
+        
+        if savedLat != 0.0 && savedLon != 0.0 && PrayerPreferences.useGps() {
+             self.latitude = savedLat
+             self.longitude = savedLon
+             self.locationText = "\(savedCity), \(savedCountry)"
+             fetchPrayers()
+        } else {
+            // Default load
+            self.locationText = "\(savedCity), \(savedCountry)"
+            if savedLat != 0.0 { self.latitude = savedLat }
+            if savedLon != 0.0 { self.longitude = savedLon }
+            fetchPrayers()
+        }
+        
+        // Listen to live location updates
+        locationManager.$location
+            .compactMap { $0 }
+            .sink { [weak self] loc in
+                guard let self = self else { return }
+                // Only update if moved significantly or first load
+                let newLat = loc.coordinate.latitude
+                let newLon = loc.coordinate.longitude
+                
+                // Simple check to avoid spamming API
+                if abs(newLat - self.latitude) > 0.001 || abs(newLon - self.longitude) > 0.001 {
+                    self.latitude = newLat
+                    self.longitude = newLon
+                    self.fetchPrayers()
+                }
+            }
+            .store(in: &cancellables)
+            
+        locationManager.$diffLocation
+            .compactMap { $0 }
+            .assign(to: &$locationText)
+            
+        
+        locationManager.$authorizationStatus
+            .assign(to: &$authorizationStatus)
+            
+        // Request permission
+        locationManager.requestPermission()
+    }
+    
+    func refreshDataBackground() async -> UIBackgroundFetchResult {
+        // Use saved location data since we might be in background
+        let (savedLat, savedLon) = PrayerPreferences.getLocation()
+        
+        // If we have valid location, use it
+        if savedLat != 0.0 && savedLon != 0.0 {
+            self.latitude = savedLat
+            self.longitude = savedLon
+        }
+        
+        do {
+            async let fetchedPrayers = apiService.fetchTimings(latitude: latitude, longitude: longitude)
+            // We don't necessarily need Hijri date for background fetch notification scheduling, but good to have
+            let rawPrayers = try await fetchedPrayers
+            let correctedPrayers = applyCorrections(to: rawPrayers)
+            
+            // Scheduling happens on main actor usually, but we can do it here
+            // Since this is async, we should jump to main actor if updating published properties
+            await MainActor.run {
+                self.prayers = correctedPrayers
+                self.scheduleNotifications()
+            }
+            return .newData
+        } catch {
+            print("Background fetch failed: \(error)")
+            return .failed
+        }
+    }
+    
+    func fetchPrayers() {
+        isLoading = true
+        errorMessage = nil
+        
+        Task {
+            do {
+                // Parallel fetch
+                async let fetchedPrayers = apiService.fetchTimings(latitude: latitude, longitude: longitude)
+                async let fetchedHijri = apiService.fetchHijriDate()
+                
+                let rawPrayers = try await fetchedPrayers
+                self.prayers = applyCorrections(to: rawPrayers)
+                self.hijriDate = try await fetchedHijri
+                self.scheduleNotifications()
+                self.isLoading = false
+            } catch {
+                self.isLoading = false
+                self.errorMessage = "Failed to load data. Please check connection."
+                print("Error fetching data: \(error)")
+            }
+        }
+    }
+    
+    func retry() {
+        fetchPrayers()
+    }
+    
+    func requestLocationUpdate() {
+        self.fetchPrayers() // Force re-fetch immediately with current first, while waiting for better GPS
+        locationManager.requestPermission()
+        locationManager.startUpdating()
+    }
+    
+    func applyCorrections(to prayers: [PrayerItem]) -> [PrayerItem] {
+        return prayers.map { item in
+            let offset = PrayerPreferences.getCorrection(for: item.name)
+            if offset == 0 { return item }
+            
+            // Parse time
+            let parts = item.timeText.split(separator: ":")
+            guard parts.count >= 2,
+                  let h = Int(parts[0]),
+                  let m = Int(parts[1]) else { return item }
+            
+            // Apply offset
+            var totalMinutes = h * 60 + m + offset
+            
+            // Normalize (simple wrap not needed for small offsets usually, but safe to do)
+            // Handle negative wrap if needed (e.g. Fajr - 10 mins -> previous day late? 
+            // For display purposes 23:55 is better than -5)
+            // But usually we just clamp or let it roll. 
+            // Let's assume standard day arithmetic:
+            if totalMinutes < 0 { totalMinutes += 24 * 60 }
+            if totalMinutes >= 24 * 60 { totalMinutes -= 24 * 60 }
+            
+            let newH = totalMinutes / 60
+            let newM = totalMinutes % 60
+            
+            let newTimeText = String(format: "%02d:%02d", newH, newM)
+            return PrayerItem(name: item.name, timeText: newTimeText)
+        }
+    }
+    
+    // Call this when returning from Settings to refresh the list without re-fetching API
+    // Actually, since we don't store rawPrayers separate from self.prayers in this version,
+    // we can either:
+    // 1. Store rawPrayers in class
+    // 2. Or just re-fetch (cheap enough for now as it hits cache usually or fast network)
+    // 3. Or better: modifying `prayers` directly is hard because we lose original values.
+    // Let's stick to re-fetching for simplicity as per plan. 
+    // Optimization: Add a refresh() that logic. But for now fetchPrayers is fine.
+    
+    func scheduleNotifications() {
+        // Remove city/country from locationText (it's formatted as "City, Country")
+        NotificationManager.shared.scheduleNotifications(prayers: self.prayers, locationName: self.locationText)
+    }
+}
