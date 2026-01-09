@@ -19,6 +19,7 @@ import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.NightsStay
 import androidx.compose.material.icons.filled.WbTwilight
 import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.NearMe
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -34,6 +35,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -125,7 +127,7 @@ fun PrayerHomeScreen(
                                     ),
                         ) {
                             Icon(
-                                imageVector = Icons.Default.LocationOn,
+                                imageVector = Icons.Filled.NearMe,
                                 contentDescription = "Location",
                                 tint = onPrimary.copy(alpha = 0.8f),
                                 modifier = Modifier.size(14.dp)
@@ -145,7 +147,7 @@ fun PrayerHomeScreen(
                         Text(
                             text = SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(now.time),
                             color = onPrimary,
-                            fontFamily = AmiriFont,
+                            fontFamily = FontFamily.Serif,
                             fontWeight = FontWeight.Bold,
                             fontSize = 48.sp  // You can now change this size freely!
                         )
@@ -304,12 +306,21 @@ fun PrayerHomeScreen(
                     val isNext = p.name == nextPrayer.name
 
                     // Current prayer is the one that has started but next prayer hasn't
-                    // Find the last prayer that has passed
-                    val currentPrayerIndex = prayers.indexOfLast { timeToMinutes(it.timeText) <= nowMinutes }
+                    // Find the last prayer that has passed.
+                    val foundIndex = prayers.indexOfLast { timeToMinutes(it.timeText) <= nowMinutes }
+                    
+                    // Logic fix: If foundIndex is -1 (meaning it's early morning before Fajr, e.g. 00:15),
+                    // then the current active prayer is technically Isha from "yesterday".
+                    // Since we are showing today's list, we highlight Isha (last item) as the active period.
+                    val currentPrayerIndex = if (foundIndex == -1) prayers.lastIndex else foundIndex
+                    
                     val isCurrent = currentPrayerIndex >= 0 && index == currentPrayerIndex
 
                     // Past prayers are those before the current prayer
-                    val isPast = pMinutes < nowMinutes && !isCurrent
+                    // For the wrap-around case (index == -1 -> lastIndex), 
+                    // ALL prayers in the list are "future" relative to 00:15, so none should be "past".
+                    // If foundIndex != -1, standard logic applies.
+                    val isPast = if (foundIndex == -1) false else (pMinutes < nowMinutes && !isCurrent)
 
                     PrayerRow(prayer = p, isNext = isNext, isPast = isPast, isCurrent = isCurrent)
                 }

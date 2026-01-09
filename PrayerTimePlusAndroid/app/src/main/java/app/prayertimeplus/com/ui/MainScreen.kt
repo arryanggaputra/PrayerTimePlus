@@ -70,76 +70,46 @@ fun MainScreen(
     } else {
         Scaffold(
             modifier = modifier,
-            bottomBar = {
-                val colors = MaterialTheme.colorScheme
-                Surface(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(80.dp),
-                    shadowElevation = 3.dp,
-                    color = Color.Transparent
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(
-                                brush = Brush.horizontalGradient(
-                                    colors = listOf(colors.primary, colors.secondary)
-                                )
+        bottomBar = {
+            val colors = MaterialTheme.colorScheme
+            NavigationBar(
+                containerColor = Color.White,
+                tonalElevation = 8.dp
+            ) {
+                AppScreen.entries.forEach { screen ->
+                    val isSelected = selectedTab == screen
+                    NavigationBarItem(
+                        icon = {
+                            Icon(
+                                imageVector = screen.icon,
+                                contentDescription = screen.title
                             )
-                            .navigationBarsPadding()
-                            .padding(vertical = 8.dp),
-                        horizontalArrangement = Arrangement.SpaceEvenly,
-                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
-                    ) {
-                        AppScreen.entries.forEach { screen ->
-                            NavigationBarItem(
-                                icon = {
-                                    Icon(
-                                        imageVector = screen.icon,
-                                        contentDescription = screen.title,
-                                        modifier = Modifier.size(24.dp),
-                                        tint = if (selectedTab == screen)
-                                            colors.onPrimary
-                                        else
-                                            colors.onPrimary.copy(alpha = 0.5f)
-                                    )
-                                },
-                                label = {
-                                    Text(
-                                        text = screen.title,
-                                        style = if (selectedTab == screen) {
-                                            MaterialTheme.typography.labelMedium.copy(
-                                                shadow = Shadow(
-                                                    color = Color.Black.copy(alpha = 0.3f),
-                                                    offset = Offset(0f, 2f),
-                                                    blurRadius = 4f
-                                                ),
-                                                fontWeight = androidx.compose.ui.text.font.FontWeight.Bold
-                                            )
-                                        } else {
-                                            MaterialTheme.typography.labelMedium
-                                        },
-                                        color = if (selectedTab == screen)
-                                            colors.onPrimary
-                                        else
-                                            colors.onPrimary.copy(alpha = 0.5f)
-                                    )
-                                },
-                                selected = selectedTab == screen,
-                                onClick = { selectedTab = screen },
-                                colors = NavigationBarItemDefaults.colors(
-                                    selectedIconColor = colors.onPrimary,
-                                    selectedTextColor = colors.onPrimary,
-                                    unselectedIconColor = colors.onPrimary.copy(alpha = 0.5f),
-                                    unselectedTextColor = colors.onPrimary.copy(alpha = 0.5f),
-                                    indicatorColor = Color.Transparent
-                                )
+                        },
+                        label = {
+                            Text(
+                                text = screen.title,
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = if (isSelected) androidx.compose.ui.text.font.FontWeight.Bold else androidx.compose.ui.text.font.FontWeight.Normal
                             )
-                        }
-                    }
+                        },
+                        selected = isSelected,
+                        onClick = {
+                            selectedTab = screen
+                            if (screen == AppScreen.PRAYER_TIMES) {
+                                onRetry()
+                            }
+                        },
+                        colors = NavigationBarItemDefaults.colors(
+                            selectedIconColor = colors.primary,
+                            selectedTextColor = colors.primary,
+                            indicatorColor = colors.primary.copy(alpha = 0.1f),
+                            unselectedIconColor = Color.Gray,
+                            unselectedTextColor = Color.Gray
+                        )
+                    )
                 }
             }
+        }
         ) { paddingValues ->
             when (selectedTab) {
                 AppScreen.PRAYER_TIMES -> {

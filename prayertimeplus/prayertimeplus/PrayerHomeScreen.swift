@@ -187,7 +187,13 @@ struct PrayerListView: View {
     var currentPrayerIndex: Int? {
         let nowMinutes = getMinutes(from: timeNow)
         // Find last prayer that is <= now
-        return prayers.lastIndex { getMinutes(from: $0.timeText) <= nowMinutes }
+        let foundIndex = prayers.lastIndex { getMinutes(from: $0.timeText) <= nowMinutes }
+        
+        // If nil (no prayer passed today, e.g. 00:15), default to last index (Isha from yesterday)
+        if foundIndex == nil && !prayers.isEmpty {
+            return prayers.count - 1
+        }
+        return foundIndex
     }
     
     private func getMinutes(from timeStr: String) -> Int {

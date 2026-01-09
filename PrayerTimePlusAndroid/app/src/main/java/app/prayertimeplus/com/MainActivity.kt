@@ -27,6 +27,7 @@ import androidx.core.view.WindowCompat
 import app.prayertimeplus.com.ui.MainScreen
 import app.prayertimeplus.com.ui.SplashScreen
 import app.prayertimeplus.com.ui.theme.PrayerTimePlusTheme
+import app.prayertimeplus.com.utils.PrayerNotificationManager
 import app.prayertimeplus.com.utils.PrayerPreferences
 import kotlinx.coroutines.delay
 
@@ -38,6 +39,9 @@ class MainActivity : ComponentActivity() {
         Log.d("MainActivity", "onCreate - initializing UI and ViewModel")
 
         enableEdgeToEdge()
+        
+        // Initialize Notification Channel
+        PrayerNotificationManager.createNotificationChannel(this)
 
         setContent {
             // Force the app to use the light theme consistently

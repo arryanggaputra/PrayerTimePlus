@@ -271,7 +271,8 @@ struct Prayer_Time_Plus_WidgetEntryView : View {
         if let passedIndex = lastPassedIndex {
             return index == passedIndex
         } else {
-            return index == 5
+            // No prayer passed today (00:00 - Fajr), so active is Isha (last item)
+            return index == (prayers.count - 1)
         }
     }
     

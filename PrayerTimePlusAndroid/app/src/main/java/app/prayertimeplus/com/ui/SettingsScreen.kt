@@ -2,6 +2,7 @@ package app.prayertimeplus.com.ui
 
 import android.widget.Toast
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -122,7 +123,7 @@ fun SettingsScreen(
                             },
                             colors = SwitchDefaults.colors(
                                 checkedThumbColor = colors.primary,
-                                checkedTrackColor = colors.primaryContainer,
+                                checkedTrackColor = colors.primary.copy(alpha = 0.3f),
                                 uncheckedThumbColor = Color.Gray,
                                 uncheckedTrackColor = Color.LightGray
                             )
@@ -140,13 +141,25 @@ fun SettingsScreen(
                     
                     if (!isNotificationPermissionGranted) {
                          Divider(color = Color.LightGray.copy(alpha = 0.3f), thickness = 0.5.dp, modifier = Modifier.padding(start = 16.dp))
-                         Text(
-                            text = "Notification permission is disabled. Prayer alerts will not appear.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.error,
-                            modifier = Modifier.padding(16.dp),
-                            fontWeight = FontWeight.Bold
-                        )
+                         // Warning clickable row
+                         Row(
+                             modifier = Modifier
+                                 .fillMaxWidth()
+                                 .clickable {
+                                     val intent = android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                                         data = android.net.Uri.fromParts("package", context.packageName, null)
+                                     }
+                                     context.startActivity(intent)
+                                 }
+                                 .padding(16.dp)
+                         ) {
+                             Text(
+                                text = "Notification permission is disabled. Tap here to enable in Settings.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.error,
+                                fontWeight = FontWeight.Bold
+                            )
+                         }
                     }
 
                     Divider(color = Color.LightGray.copy(alpha = 0.3f), thickness = 0.5.dp, modifier = Modifier.padding(start = 16.dp))
@@ -155,8 +168,9 @@ fun SettingsScreen(
                     TextButton(
                         onClick = {
                             if (isNotificationPermissionGranted) {
-                                // Ideally call a NotificationManager here. For now just Toast.
-                                Toast.makeText(context, "Test Notification Triggered", Toast.LENGTH_SHORT).show()
+                                // Trigger notification logic
+                                app.prayertimeplus.com.utils.PrayerNotificationManager.scheduleTestNotification(context)
+                                Toast.makeText(context, "Notification scheduled in 5 seconds...", Toast.LENGTH_SHORT).show()
                             } else {
                                 Toast.makeText(context, "Please enable notification permissions first", Toast.LENGTH_SHORT).show()
                             }
@@ -240,7 +254,7 @@ fun NotificationSettingRow(name: String) {
             },
             colors = SwitchDefaults.colors(
                 checkedThumbColor = colors.primary,
-                checkedTrackColor = colors.primaryContainer,
+                checkedTrackColor = colors.primary.copy(alpha = 0.3f),
                 uncheckedThumbColor = Color.Gray,
                 uncheckedTrackColor = Color.LightGray
             )

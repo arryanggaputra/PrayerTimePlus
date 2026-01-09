@@ -7,6 +7,7 @@ import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import app.prayertimeplus.com.ui.PrayerItem
+import app.prayertimeplus.com.utils.PrayerNotificationManager
 import app.prayertimeplus.com.utils.PrayerPreferences
 import app.prayertimeplus.com.utils.WidgetUpdateHelper
 import kotlinx.coroutines.Dispatchers
@@ -57,9 +58,22 @@ class PrayerViewModel(application: Application) : AndroidViewModel(application) 
     // Flag to track if location has been fetched before
     private var hasLocationBeenFetched = false
 
+    // Cache raw timings to allow re-applying corrections without network call
+    private var cachedRawTimings: Map<String, String>? = null
+
+    private val prefsListener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        if (key != null && (key.startsWith("correction_") || key.startsWith("adzan_") || key.startsWith("notif_"))) {
+            Log.i("PrayerViewModel", "Preference changed: $key, updating list")
+            cachedRawTimings?.let { updatePrayerListFromCache(it) }
+        }
+    }
+
     init {
         // Log creation - location and prayers will be fetched when permission is granted
         Log.i("PrayerViewModel", "ViewModel created")
+
+        // Register for preference changes
+        PrayerPreferences.getPreferences(getApplication()).registerOnSharedPreferenceChangeListener(prefsListener)
 
         // Check if we have saved location from previous session
         val savedCity = PrayerPreferences.getCity(getApplication())
@@ -227,6 +241,12 @@ class PrayerViewModel(application: Application) : AndroidViewModel(application) 
 
                 _hijriDate.value = hijriText
                 Log.i("PrayerViewModel", "Hijri date set to: $hijriText")
+                
+                // Save Hijri date to preferences for widget
+                cachedRawTimings?.let { 
+                     PrayerPreferences.savePrayerData(getApplication(), it, hijriText)
+                     WidgetUpdateHelper.updateWidgets(getApplication())
+                }
 
             } catch (e: Exception) {
                 Log.e("PrayerViewModel", "Unhandled error fetching hijri", e)
@@ -243,7 +263,7 @@ class PrayerViewModel(application: Application) : AndroidViewModel(application) 
 
             try {
                 // Perform network I/O on IO dispatcher and return parsed items
-                val items = withContext(Dispatchers.IO) {
+                val rawMap = withContext(Dispatchers.IO) {
                     var conn: HttpURLConnection? = null
                     try {
                         val urlStr = "https://api.aladhan.com/v1/timings?latitude=$latitude&longitude=$longitude&method=2"
@@ -266,26 +286,34 @@ class PrayerViewModel(application: Application) : AndroidViewModel(application) 
                         val timings = data?.optJSONObject("timings")
                         if (timings != null) {
                             val order = listOf("Fajr", "Sunrise", "Dhuhr", "Asr", "Maghrib", "Isha")
-                            val listItems = order.mapNotNull { name ->
+                            val map = mutableMapOf<String, String>()
+                            for (name in order) {
                                 val t = timings.optString(name)
-                                if (t.isNullOrEmpty()) null else PrayerItem(name = name, timeText = t.take(5))
+                                if (!t.isNullOrEmpty()) {
+                                    map[name] = t.take(5)
+                                }
                             }
-                            listItems
+                            map
                         } else {
                             Log.w("PrayerViewModel", "No timings found in response: $body")
-                            emptyList<PrayerItem>()
+                            emptyMap<String, String>()
                         }
                     } catch (e: Exception) {
                         Log.w("PrayerViewModel", "Failed to fetch prayer times in IO", e)
-                        emptyList<PrayerItem>()
+                        emptyMap<String, String>()
                     } finally {
                         try { conn?.disconnect() } catch (_: Exception) {}
                     }
                 }
 
                 // Update state on main thread
-                if (items.isNotEmpty()) {
-                    _prayers.value = items
+                if (rawMap.isNotEmpty()) {
+                    cachedRawTimings = rawMap
+                    
+                    // Save to preferences for widget
+                    PrayerPreferences.savePrayerData(getApplication(), rawMap, _hijriDate.value)
+                    
+                    updatePrayerListFromCache(rawMap)
                     _errorMessage.value = null
                 } else {
                     _prayers.value = emptyList()
@@ -310,7 +338,7 @@ class PrayerViewModel(application: Application) : AndroidViewModel(application) 
 
             try {
                 // Perform network I/O on IO dispatcher and return parsed items
-                val items = withContext(Dispatchers.IO) {
+                val rawMap = withContext(Dispatchers.IO) {
                     var conn: HttpURLConnection? = null
                     try {
                         val urlCity = URLEncoder.encode(city, "UTF-8")
@@ -335,26 +363,34 @@ class PrayerViewModel(application: Application) : AndroidViewModel(application) 
                         val timings = data?.optJSONObject("timings")
                         if (timings != null) {
                             val order = listOf("Fajr", "Sunrise", "Dhuhr", "Asr", "Maghrib", "Isha")
-                            val listItems = order.mapNotNull { name ->
+                            val map = mutableMapOf<String, String>()
+                            for (name in order) {
                                 val t = timings.optString(name)
-                                if (t.isNullOrEmpty()) null else PrayerItem(name = name, timeText = t.take(5))
+                                if (!t.isNullOrEmpty()) {
+                                    map[name] = t.take(5)
+                                }
                             }
-                            listItems
+                            map
                         } else {
                             Log.w("PrayerViewModel", "No timings found in response: $body")
-                            emptyList<PrayerItem>()
+                            emptyMap<String, String>()
                         }
                     } catch (e: Exception) {
                         Log.w("PrayerViewModel", "Failed to fetch prayer times in IO", e)
-                        emptyList<PrayerItem>()
+                        emptyMap<String, String>()
                     } finally {
                         try { conn?.disconnect() } catch (_: Exception) {}
                     }
                 }
 
                 // Update state on main thread
-                if (items.isNotEmpty()) {
-                    _prayers.value = items
+                if (rawMap.isNotEmpty()) {
+                    cachedRawTimings = rawMap
+                    
+                    // Save to preferences for widget
+                    PrayerPreferences.savePrayerData(getApplication(), rawMap, _hijriDate.value)
+                    
+                    updatePrayerListFromCache(rawMap)
                     _errorMessage.value = null
                 } else {
                     _prayers.value = emptyList()
@@ -368,6 +404,54 @@ class PrayerViewModel(application: Application) : AndroidViewModel(application) 
                 _isLoading.value = false
                 Log.i("PrayerViewModel", "Finished fetchPrayersByCity: isLoading=${_isLoading.value}, error=${_errorMessage.value}")
             }
+        }
+    }
+    override fun onCleared() {
+        super.onCleared()
+        PrayerPreferences.getPreferences(getApplication()).unregisterOnSharedPreferenceChangeListener(prefsListener)
+    }
+
+    private fun updatePrayerListFromCache(rawMap: Map<String, String>) {
+        val order = listOf("Fajr", "Sunrise", "Dhuhr", "Asr", "Maghrib", "Isha")
+        val listItems = order.mapNotNull { name ->
+            val rawTime = rawMap[name]
+            if (rawTime == null) null else {
+                val correctedTime = applyCorrection(rawTime, name)
+                PrayerItem(name = name, timeText = correctedTime)
+            }
+        }
+        _prayers.value = listItems
+        
+        // Schedule notifications for the updated list
+        PrayerNotificationManager.schedulePrayerNotifications(getApplication(), listItems)
+        
+        // Force widget update to reflect new corrections
+        app.prayertimeplus.com.utils.WidgetUpdateHelper.updateWidgets(getApplication())
+    }
+
+    private fun applyCorrection(originalTime: String, prayerName: String): String {
+        try {
+            // originalTime is "HH:mm"
+            val parts = originalTime.split(":")
+            if (parts.size != 2) return originalTime
+
+            var hour = parts[0].toInt()
+            var minute = parts[1].toInt()
+
+            val correction = PrayerPreferences.getCorrection(getApplication(), prayerName)
+            if (correction == 0) return originalTime
+
+            val cal = Calendar.getInstance()
+            cal.set(Calendar.HOUR_OF_DAY, hour)
+            cal.set(Calendar.MINUTE, minute)
+            cal.add(Calendar.MINUTE, correction)
+
+            val newHour = cal.get(Calendar.HOUR_OF_DAY)
+            val newMinute = cal.get(Calendar.MINUTE)
+
+            return String.format(Locale.getDefault(), "%02d:%02d", newHour, newMinute)
+        } catch (e: Exception) {
+            return originalTime
         }
     }
 }

@@ -81,5 +81,50 @@ object PrayerPreferences {
     fun saveCorrection(context: Context, prayerName: String, minutes: Int) {
         getPreferences(context).edit().putInt(KEY_CORRECTION_PREFIX + prayerName, minutes).apply()
     }
+
+    // New methods to store prayer times and Hijri date for widget sharing
+    private const val KEY_PRAYER_TIMES_JSON = "prayer_times_json"
+    private const val KEY_HIJRI_DATE = "hijri_date"
+    private const val KEY_LAST_FETCH_TIME = "last_fetch_time"
+
+    fun savePrayerData(context: Context, prayerTimesMap: Map<String, String>, hijriDate: String?) {
+        val jsonObject = org.json.JSONObject()
+        prayerTimesMap.forEach { (key, value) ->
+            jsonObject.put(key, value)
+        }
+        
+        getPreferences(context).edit().apply {
+            putString(KEY_PRAYER_TIMES_JSON, jsonObject.toString())
+            if (hijriDate != null) {
+                putString(KEY_HIJRI_DATE, hijriDate)
+            }
+            putLong(KEY_LAST_FETCH_TIME, System.currentTimeMillis())
+            apply()
+        }
+    }
+
+    fun getPrayerData(context: Context): Map<String, String> {
+        val jsonString = getPreferences(context).getString(KEY_PRAYER_TIMES_JSON, null) ?: return emptyMap()
+        val map = mutableMapOf<String, String>()
+        try {
+            val jsonObject = org.json.JSONObject(jsonString)
+            val keys = jsonObject.keys()
+            while (keys.hasNext()) {
+                val key = keys.next()
+                map[key] = jsonObject.getString(key)
+            }
+        } catch (e: Exception) {
+            e.printStackTrace()
+        }
+        return map
+    }
+
+    fun getHijriDate(context: Context): String? {
+        return getPreferences(context).getString(KEY_HIJRI_DATE, null)
+    }
+    
+    fun getLastFetchTime(context: Context): Long {
+        return getPreferences(context).getLong(KEY_LAST_FETCH_TIME, 0)
+    }
 }
 

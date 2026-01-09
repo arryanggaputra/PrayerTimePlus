@@ -82,12 +82,18 @@ struct SettingsScreen: View {
                                 Divider()
                                     .padding(.leading, 16)
                                 
-                                Text("Notification permission is disabled. Prayer alerts will not appear.")
-                                    .font(.caption)
-                                    .fontWeight(.bold)
-                                    .foregroundColor(.red)
-                                    .frame(maxWidth: .infinity, alignment: .leading)
-                                    .padding(16)
+                                Button(action: {
+                                    if let url = URL(string: UIApplication.openSettingsURLString) {
+                                        UIApplication.shared.open(url)
+                                    }
+                                }) {
+                                    Text("Notification permission is disabled. Tap here to enable in Settings.")
+                                        .font(.caption)
+                                        .fontWeight(.bold)
+                                        .foregroundColor(.red)
+                                        .frame(maxWidth: .infinity, alignment: .leading)
+                                        .padding(16)
+                                }
                             }
                             
                             Divider()

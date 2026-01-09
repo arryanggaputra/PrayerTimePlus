@@ -231,15 +231,17 @@ class PrayerTimeWidget : AppWidgetProvider() {
             val minutes = diffMinutes % 60
             val countdown = String.format(Locale.getDefault(), "In %d hrs, %d min", hours, minutes)
 
-            // Combine prayer name with Hijri date
-            val prayerTitle = if (hijriDate != null) {
-                "$prayerName - $hijriDate"
+            // Combine prayer name with Hijri date using HTML to style them differently
+            // Prayer Name: Bold, White
+            // Hijri Date: Normal, Semi-transparent White
+            val prayerTitleHtml = if (hijriDate != null) {
+                "<b>$prayerName</b> <font color='#B3FFFFFF'> - $hijriDate</font>"
             } else {
-                prayerName
+                "<b>$prayerName</b>"
             }
 
             // Update next prayer (main display)
-            views.setTextViewText(R.id.widget_prayer_name, prayerTitle)
+            views.setTextViewText(R.id.widget_prayer_name, android.text.Html.fromHtml(prayerTitleHtml, android.text.Html.FROM_HTML_MODE_LEGACY))
             views.setTextViewText(R.id.widget_prayer_time, prayerTime)
             views.setTextViewText(R.id.widget_countdown, countdown)
 
@@ -250,9 +252,12 @@ class PrayerTimeWidget : AppWidgetProvider() {
 
             // Find CURRENT prayer (the one we're currently in, not the next one)
             // Current prayer is the last one that has passed
-            val currentPrayerIndex = prayerTimes.indexOfLast { (_, time) ->
+            val foundIndex = prayerTimes.indexOfLast { (_, time) ->
                 timeToMinutes(time) <= nowMinutes
             }
+            
+            // Logic fix: If foundIndex is -1 (mid-night before Fajr), active prayer is Isha (last item)
+            val currentPrayerIndex = if (foundIndex == -1 && prayerTimes.isNotEmpty()) prayerTimes.lastIndex else foundIndex
 
             Log.d("PrayerTimeWidget", "Current prayer index (in progress): $currentPrayerIndex")
 
@@ -303,18 +308,18 @@ class PrayerTimeWidget : AppWidgetProvider() {
 
                 if (containerId != null && timeTextViewId != null && labelTextViewId != null) {
                     if (isCurrentPrayer) {
-                        // Highlight current prayer with green background
-                        views.setInt(containerId, "setBackgroundColor", 0xFF039e8c.toInt())
-                        // Set text color to white for visibility on green background
+                        // Highlight current prayer with semi-transparent white (glassy effect)
+                        views.setInt(containerId, "setBackgroundColor", 0x33FFFFFF.toInt())
+                        // Set text color to white
                         views.setTextColor(timeTextViewId, 0xFFFFFFFF.toInt())
                         views.setTextColor(labelTextViewId, 0xFFFFFFFF.toInt())
                         Log.d("PrayerTimeWidget", "Highlighting prayer $index as current")
                     } else {
                         // Reset background for others (transparent)
                         views.setInt(containerId, "setBackgroundColor", 0x00000000)
-                        // Set text color to light gray for inactive prayers
-                        views.setTextColor(timeTextViewId, 0xFFF9F9F9.toInt())
-                        views.setTextColor(labelTextViewId, 0xFFF9F9F9.toInt())
+                        // Set text color to white/light gray for inactive prayers
+                        views.setTextColor(timeTextViewId, 0xFFFFFFFF.toInt())
+                        views.setTextColor(labelTextViewId, 0xFFFFFFFF.toInt())
                     }
                 }
             }
@@ -329,24 +334,9 @@ class PrayerTimeWidget : AppWidgetProvider() {
 
     private fun savePrayerTimesToCache(context: Context, prayerTimes: List<Pair<String, String>>, hijriDate: String?) {
         try {
-            val prefs = context.getSharedPreferences("widget_cache", Context.MODE_PRIVATE)
-            val editor = prefs.edit()
-
-            // Convert prayer times to JSON array
-            val jsonArray = JSONArray()
-            prayerTimes.forEach { (name, time) ->
-                val obj = JSONObject()
-                obj.put("name", name)
-                obj.put("time", time)
-                jsonArray.put(obj)
-            }
-
-            editor.putString("prayer_times", jsonArray.toString())
-            editor.putString("hijri_date", hijriDate)
-            editor.putLong("cache_timestamp", System.currentTimeMillis())
-            editor.apply()
-
-            Log.d("PrayerTimeWidget", "Saved ${prayerTimes.size} prayer times to cache")
+            val map = prayerTimes.toMap()
+            PrayerPreferences.savePrayerData(context, map, hijriDate)
+            Log.d("PrayerTimeWidget", "Saved ${prayerTimes.size} prayer times to shared preferences")
         } catch (e: Exception) {
             Log.e("PrayerTimeWidget", "Failed to save to cache", e)
         }
@@ -354,28 +344,25 @@ class PrayerTimeWidget : AppWidgetProvider() {
 
     private fun loadCachedPrayerTimes(context: Context): List<Pair<String, String>> {
         try {
-            val prefs = context.getSharedPreferences("widget_cache", Context.MODE_PRIVATE)
-            val jsonString = prefs.getString("prayer_times", null) ?: return emptyList()
-            val cacheTimestamp = prefs.getLong("cache_timestamp", 0)
-
-            // Check if cache is less than 24 hours old
-            val cacheAge = System.currentTimeMillis() - cacheTimestamp
+            val map = PrayerPreferences.getPrayerData(context)
+            if (map.isEmpty()) return emptyList()
+            
+            val lastFetch = PrayerPreferences.getLastFetchTime(context)
+            val cacheAge = System.currentTimeMillis() - lastFetch
+             // Check if cache is less than 24 hours old
             if (cacheAge > 24 * 60 * 60 * 1000) {
                 Log.d("PrayerTimeWidget", "Cache is too old (${cacheAge / 1000 / 60 / 60} hours), ignoring")
                 return emptyList()
             }
 
-            val jsonArray = JSONArray(jsonString)
-            val result = mutableListOf<Pair<String, String>>()
-
-            for (i in 0 until jsonArray.length()) {
-                val obj = jsonArray.getJSONObject(i)
-                val name = obj.getString("name")
-                val time = obj.getString("time")
-                result.add(Pair(name, time))
+            // Convert map back to list of pairs, maintaining order
+            val order = listOf("Fajr", "Sunrise", "Dhuhr", "Asr", "Maghrib", "Isha")
+            val result = order.mapNotNull { name ->
+                val time = map[name]
+                if (time != null) Pair(name, time) else null
             }
 
-            Log.d("PrayerTimeWidget", "Loaded ${result.size} prayer times from cache (age: ${cacheAge / 1000 / 60} minutes)")
+            Log.d("PrayerTimeWidget", "Loaded ${result.size} prayer times from shared preferences")
             return result
         } catch (e: Exception) {
             Log.e("PrayerTimeWidget", "Failed to load from cache", e)
@@ -384,12 +371,7 @@ class PrayerTimeWidget : AppWidgetProvider() {
     }
 
     private fun loadCachedHijriDate(context: Context): String? {
-        try {
-            val prefs = context.getSharedPreferences("widget_cache", Context.MODE_PRIVATE)
-            return prefs.getString("hijri_date", null)
-        } catch (e: Exception) {
-            return null
-        }
+        return PrayerPreferences.getHijriDate(context)
     }
 
     private fun timeToMinutes(time: String): Int {
@@ -443,7 +425,11 @@ class PrayerTimeWidget : AppWidgetProvider() {
                 val order = listOf("Fajr", "Sunrise", "Dhuhr", "Asr", "Maghrib", "Isha")
                 val result = order.mapNotNull { name ->
                     val time = timings.optString(name)
-                    if (time.isNullOrEmpty()) null else Pair(name, time.take(5))
+                    if (time.isNullOrEmpty()) null else {
+                        // Apply correction
+                        val correctedTime = applyCorrection(context, time.take(5), name)
+                        Pair(name, correctedTime)
+                    }
                 }
                 Log.d("PrayerTimeWidget", "Successfully parsed ${result.size} prayer times")
                 return result
@@ -456,6 +442,32 @@ class PrayerTimeWidget : AppWidgetProvider() {
             throw e
         } finally {
             try { conn?.disconnect() } catch (_: Exception) {}
+        }
+    }
+
+    private fun applyCorrection(context: Context, originalTime: String, prayerName: String): String {
+        try {
+            // originalTime is "HH:mm"
+            val parts = originalTime.split(":")
+            if (parts.size != 2) return originalTime
+
+            var hour = parts[0].toInt()
+            var minute = parts[1].toInt()
+
+            val correction = PrayerPreferences.getCorrection(context, prayerName)
+            if (correction == 0) return originalTime
+
+            val cal = Calendar.getInstance()
+            cal.set(Calendar.HOUR_OF_DAY, hour)
+            cal.set(Calendar.MINUTE, minute)
+            cal.add(Calendar.MINUTE, correction)
+
+            val newHour = cal.get(Calendar.HOUR_OF_DAY)
+            val newMinute = cal.get(Calendar.MINUTE)
+
+            return String.format(Locale.getDefault(), "%02d:%02d", newHour, newMinute)
+        } catch (e: Exception) {
+            return originalTime
         }
     }
 
