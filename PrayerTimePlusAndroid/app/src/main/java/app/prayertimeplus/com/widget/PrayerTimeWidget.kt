@@ -234,9 +234,9 @@ class PrayerTimeWidget : AppWidgetProvider() {
             // Prayer Name: Bold, White
             // Hijri Date: Normal, Semi-transparent White
             val prayerTitleHtml = if (hijriDate != null) {
-                "<b>$prayerName</b> <font color='#B3FFFFFF'> - $hijriDate</font>"
+                "$prayerName <font color='#B3FFFFFF'> - $hijriDate</font>"
             } else {
-                "<b>$prayerName</b>"
+                "$prayerName"
             }
 
             // Update next prayer (main display)
