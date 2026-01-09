@@ -9,7 +9,8 @@
     <!-- ================= TOP SECTION (Side-by-Side) ================= -->
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
+        android:layout_height="0dp"
+        android:layout_weight="1"
         android:orientation="horizontal"
         android:padding="16dp"
         android:gravity="center_vertical">
@@ -35,7 +36,7 @@
                     android:layout_weight="1"
                     android:text="Fajr"
                     android:textColor="@color/widget_accent_green"
-                    android:textSize="12sp"
+                    android:textSize="14sp"
                     android:textStyle="bold" />
 
                 <!-- RIGHT: Location -->
@@ -47,8 +48,8 @@
 
                     <ImageView
                         android:id="@+id/widget_location_icon"
-                        android:layout_width="12dp"
-                        android:layout_height="12dp"
+                        android:layout_width="14dp"
+                        android:layout_height="14dp"
                         android:layout_marginEnd="4dp"
                         android:tint="#DDFFFFFF"
                         android:src="@drawable/ic_location" />
@@ -62,7 +63,7 @@
                         android:ellipsize="end"
                         android:text="Kabupaten Bandung"
                         android:textColor="#DDFFFFFF"
-                        android:textSize="10sp" />
+                        android:textSize="14sp" />
                 </LinearLayout>
 
             </LinearLayout>
@@ -75,7 +76,7 @@
                 android:layout_height="wrap_content"
                 android:text="04.14"
                 android:textColor="#FFFFFF"
-                android:textSize="42sp"
+                android:textSize="48sp"
                 android:fontFamily="sans-serif-medium"
                 android:layout_marginTop="0dp" />
 
@@ -85,7 +86,7 @@
                 android:layout_height="wrap_content"
                 android:text="In 5 hrs, 12 min"
                 android:textColor="#FFF"
-                android:textSize="12sp"
+                android:textSize="14sp"
                 android:layout_marginTop="2dp" />
         </LinearLayout>
 
