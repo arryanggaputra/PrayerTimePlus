@@ -254,7 +254,7 @@ class PrayerTimeWidget : AppWidgetProvider() {
             val foundIndex = prayerTimes.indexOfLast { (_, time) ->
                 timeToMinutes(time) <= nowMinutes
             }
-            
+
             // Logic fix: If foundIndex is -1 (mid-night before Fajr), active prayer is Isha (last item)
             val currentPrayerIndex = if (foundIndex == -1 && prayerTimes.isNotEmpty()) prayerTimes.lastIndex else foundIndex
 
@@ -346,7 +346,7 @@ class PrayerTimeWidget : AppWidgetProvider() {
         try {
             val map = PrayerPreferences.getPrayerData(context)
             if (map.isEmpty()) return emptyList()
-            
+
             val lastFetch = PrayerPreferences.getLastFetchTime(context)
             val cacheAge = System.currentTimeMillis() - lastFetch
              // Check if cache is less than 24 hours old
@@ -506,9 +506,10 @@ class PrayerTimeWidget : AppWidgetProvider() {
                 val hDay = hijriObj.optString("day")
                 val hMonthObj = hijriObj.optJSONObject("month")
                 val hMonthName = hMonthObj?.optString("en") ?: ""
+                val hYear = hijriObj.optString("year")
 
-                if (hDay.isNotEmpty() && hMonthName.isNotEmpty()) {
-                    val hijriDate = "$hDay $hMonthName"
+                if (hDay.isNotEmpty() && hMonthName.isNotEmpty() && hYear.isNotEmpty()) {
+                    val hijriDate = "$hDay $hMonthName $hYear H"
                     Log.d("PrayerTimeWidget", "Hijri date: $hijriDate")
                     return hijriDate
                 }
@@ -523,4 +524,3 @@ class PrayerTimeWidget : AppWidgetProvider() {
         }
     }
 }
-
