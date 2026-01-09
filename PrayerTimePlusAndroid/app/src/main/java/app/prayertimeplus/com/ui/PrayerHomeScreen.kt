@@ -39,7 +39,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import app.prayertimeplus.com.ui.theme.AmiriFont
+// AmiriFont import removed
 import java.text.SimpleDateFormat
 import java.util.*
 import kotlinx.coroutines.delay
@@ -154,7 +154,7 @@ fun PrayerHomeScreen(
                         Spacer(modifier = Modifier.height(8.dp))
                         Text(text = "Next: —", color = onPrimary.copy(alpha = 0.75f), fontSize = 12.sp)
                         Surface(color = onPrimary.copy(alpha = 0.15f), shape = RoundedCornerShape(8.dp)) {
-                            Text(text = "--:--:--", modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp), color = onPrimary, fontFamily = AmiriFont, style = MaterialTheme.typography.bodyMedium)
+                            Text(text = "--:--:--", modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp), color = onPrimary, fontFamily = FontFamily.Serif, style = MaterialTheme.typography.bodyMedium)
                         }
                     }
                 }
@@ -279,14 +279,14 @@ fun PrayerHomeScreen(
                         Text(
                             text = SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(now.time),
                             color = onPrimary,
-                            fontFamily = AmiriFont,
-                            fontWeight = FontWeight.Medium,
+                            fontFamily = FontFamily.Serif,
+                            fontWeight = FontWeight.Bold,
                             fontSize = 48.sp  // You can now change this size freely!
                         )
                         Spacer(modifier = Modifier.height(8.dp))
-                    Text(text = "Next: ${nextPrayer.name.replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale.getDefault()) else it.toString() }}", color = onPrimary.copy(alpha = 0.75f), fontSize = 12.sp)
+                        Text(text = "Next: ${nextPrayer.name.replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale.getDefault()) else it.toString() }}", color = onPrimary.copy(alpha = 0.75f), fontSize = 12.sp)
                     Surface(color = onPrimary.copy(alpha = 0.15f), shape = RoundedCornerShape(8.dp)) {
-                        Text(text = countdownText, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp), color = onPrimary, fontFamily = AmiriFont, style = MaterialTheme.typography.bodyMedium)
+                        Text(text = countdownText, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp), color = onPrimary, fontFamily = FontFamily.Serif, style = MaterialTheme.typography.bodyMedium)
                     }
                 }
             }
@@ -378,6 +378,6 @@ fun PrayerRow(prayer: PrayerItem, isNext: Boolean, isPast: Boolean, isCurrent: B
                 }
             }
         }
-        Text(text = prayer.timeText, fontWeight = FontWeight.Bold, color = if (isCurrent) colors.onPrimary else colors.onSurface, fontFamily = AmiriFont)
+        Text(text = prayer.timeText, fontWeight = FontWeight.Bold, color = if (isCurrent) colors.onPrimary else colors.onSurface, fontFamily = FontFamily.Serif)
     }
 }
