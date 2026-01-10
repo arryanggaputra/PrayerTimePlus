@@ -25,6 +25,15 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import android.hardware.GeomagneticField
+import android.os.Build
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.os.VibratorManager
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.sin
@@ -46,6 +55,39 @@ fun QiblaScreen(
         calculateQiblaDirection(latitude, longitude)
     }
 
+    val vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        val vibratorManager = context.getSystemService(android.content.Context.VIBRATOR_MANAGER_SERVICE) as VibratorManager
+        vibratorManager.defaultVibrator
+    } else {
+        context.getSystemService(android.content.Context.VIBRATOR_SERVICE) as Vibrator
+    }
+
+    // Alignment logic
+    var isAligned by remember { mutableStateOf(false) }
+    
+    LaunchedEffect(currentAzimuth, qiblaDirection) {
+         // Compass azimuth is 0 at North, increasing clockwise.
+         // Qibla direction is degrees from North clockwise.
+         // We align phone top to Qibla.
+         // Phone top azimuth is `currentAzimuth`.
+         // We want `currentAzimuth` to equal `qiblaDirection`.
+         
+         val diff = kotlin.math.abs(currentAzimuth - qiblaDirection)
+         val normalizedDiff = if (diff > 180) 360 - diff else diff
+         
+         val aligned = normalizedDiff < 3 // 3 degrees threshold
+         
+         if (aligned && !isAligned) {
+             // Trigger Haptic
+             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                 vibrator.vibrate(VibrationEffect.createOneShot(50, VibrationEffect.DEFAULT_AMPLITUDE))
+             } else {
+                 vibrator.vibrate(50)
+             }
+         }
+         isAligned = aligned
+    }
+
     DisposableEffect(Unit) {
         val rotationSensor = sensorManager.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR)
         val listener = object : SensorEventListener {
@@ -55,8 +97,19 @@ fun QiblaScreen(
                     SensorManager.getRotationMatrixFromVector(rotationMatrix, it.values)
                     val orientation = FloatArray(3)
                     SensorManager.getOrientation(rotationMatrix, orientation)
-                    val azimuth = Math.toDegrees(orientation[0].toDouble()).toFloat()
-                    currentAzimuth = azimuth
+                    var azimuth = Math.toDegrees(orientation[0].toDouble()).toFloat()
+                    
+                    // Correct for Magnetic Declination to get True North
+                    val geoField = GeomagneticField(
+                        latitude.toFloat(),
+                        longitude.toFloat(),
+                        0f, // Altitude
+                        System.currentTimeMillis()
+                    )
+                    azimuth += geoField.declination
+                    
+                    // Normalize azimuth to 0-360
+                    currentAzimuth = (azimuth + 360) % 360
                 }
             }
 
@@ -99,9 +152,11 @@ fun QiblaScreen(
 
         Text(
             text = "Qibla Direction: ${qiblaDirection.toInt()}°",
-            style = MaterialTheme.typography.bodyLarge,
+            style = MaterialTheme.typography.bodyLarge.copy(
+                shadow = if (isAligned) Shadow(color = Color.Green, blurRadius = 20f) else null
+            ),
             fontWeight = FontWeight.SemiBold,
-            color = colors.primary
+            color = if (isAligned) Color.Green else colors.primary
         )
 
         Spacer(modifier = Modifier.weight(1f))
@@ -115,7 +170,8 @@ fun QiblaScreen(
         ) {
             CompassView(
                 currentAzimuth = currentAzimuth,
-                qiblaDirection = qiblaDirection
+                qiblaDirection = qiblaDirection,
+                isAligned = isAligned
             )
         }
 
@@ -136,7 +192,8 @@ fun QiblaScreen(
 @Composable
 fun CompassView(
     currentAzimuth: Float,
-    qiblaDirection: Float
+    qiblaDirection: Float,
+    isAligned: Boolean
 ) {
     val colors = MaterialTheme.colorScheme
 
@@ -162,11 +219,23 @@ fun CompassView(
 
             // Outer circle
             drawCircle(
-                color = colors.primary.copy(alpha = 0.3f),
+                color = if (isAligned) Color.Green.copy(alpha = 0.6f) else colors.primary.copy(alpha = 0.3f),
                 radius = radius,
                 center = center,
-                style = Stroke(width = 2.dp.toPx())
+                style = Stroke(width = if (isAligned) 4.dp.toPx() else 2.dp.toPx())
             )
+            
+            if (isAligned) {
+                 drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(Color.Green.copy(alpha=0.3f), Color.Transparent),
+                        center = center,
+                        radius = radius * 1.2f
+                    ),
+                    radius = radius * 1.2f,
+                    center = center
+                 )
+            }
 
             // Inner circle
             drawCircle(

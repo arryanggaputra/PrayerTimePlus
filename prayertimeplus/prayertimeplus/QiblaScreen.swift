@@ -62,16 +62,52 @@ struct QiblaScreen: View {
             .rotationEffect(.degrees(-compass.heading)) // Rotate entire compass so North matches actual North
             .animation(.easeInOut(duration: 0.2), value: compass.heading)
             
+            
             Text("Qibla: \(Int(qiblaDirection))°")
                 .font(.title)
-                .foregroundColor(.greenPrimary)
+                .foregroundColor(isAligned ? .green : .greenPrimary)
                 .padding(.top, 40)
+                .shadow(color: isAligned ? .green.opacity(0.8) : .clear, radius: 10)
             
             Spacer()
         }
         .onAppear {
              // Compass manager auto starts
         }
+        .onChange(of: compass.heading) { newHeading in
+            checkAlignment(heading: newHeading)
+        }
+    }
+    
+    @State private var isAligned = false
+    private let hapticGenerator = UIImpactFeedbackGenerator(style: .medium)
+    
+    func checkAlignment(heading: Double) {
+        // Calculate difference between heading and qiblaDirection
+        // Note: Compass heading is 0 at North, increasing clockwise.
+        // Qibla direction is also degrees from North clockwise.
+        // We want the phone's top to point to Qibla.
+        // Actually, the current UI simply rotates the compass rose so North is correct.
+        // The Qibla arrow is at `qiblaDirection` on the rose.
+        // If the user aligns the phone with Qibla, the Qibla arrow should be pointing UP (0 degrees relative to phone).
+        // The compass rose is rotated by `-heading`. The Qibla arrow is at `qiblaDirection` relative to the rose.
+        // So the Qibla arrow's angle relative to the phone is `qiblaDirection - heading`.
+        // We want this to be close to 0 (UP).
+        
+        let relativeAngle = qiblaDirection - heading
+        let normalizedAngle = (relativeAngle.truncatingRemainder(dividingBy: 360) + 360).truncatingRemainder(dividingBy: 360)
+        
+        // Check if close to 0 (e.g., within 5 degrees)
+        // 0 is up. 360 is up.
+        let threshold: Double = 3
+        let aligned = normalizedAngle < threshold || normalizedAngle > (360 - threshold)
+        
+        if aligned && !isAligned {
+            // Just became aligned
+            hapticGenerator.impactOccurred()
+        }
+        isAligned = aligned
+    }
     }
     
     func getCardinal(_ i: Int) -> String {
@@ -101,4 +137,4 @@ struct QiblaScreen: View {
         // Need a heading delegate helper since SwiftUI doesn't support it directly easily within View
         // For now, assuming standard headings work.
     }
-}
+
