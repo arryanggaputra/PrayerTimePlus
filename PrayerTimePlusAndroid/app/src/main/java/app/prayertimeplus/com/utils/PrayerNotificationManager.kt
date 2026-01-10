@@ -15,7 +15,7 @@ object PrayerNotificationManager {
     private const val CHANNEL_NAME = "Prayer Times"
     private const val CHANNEL_DESC = "Notifications for prayer times (Default Sound)"
     
-    private const val CHANNEL_ID_ADZAN = "prayer_channel_adzan"
+    private const val CHANNEL_ID_ADZAN = "prayer_channel_adzan_v2"
     private const val CHANNEL_NAME_ADZAN = "Prayer Times (Adzan)"
     private const val CHANNEL_DESC_ADZAN = "Notifications for prayer times with Adzan sound"
     
@@ -37,7 +37,7 @@ object PrayerNotificationManager {
             val soundUri = android.net.Uri.parse("android.resource://" + context.packageName + "/" + R.raw.adzan_short)
             val audioAttributes = android.media.AudioAttributes.Builder()
                 .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                .setUsage(android.media.AudioAttributes.USAGE_NOTIFICATION)
+                .setUsage(android.media.AudioAttributes.USAGE_ALARM)
                 .build()
 
             val channelAdzan = NotificationChannel(CHANNEL_ID_ADZAN, CHANNEL_NAME_ADZAN, importance).apply {
