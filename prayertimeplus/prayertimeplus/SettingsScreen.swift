@@ -133,11 +133,9 @@ struct SettingsScreen: View {
                                 .padding(.leading, 16)
                                 
                             Button(action: {
-                                if isNotificationPermissionGranted {
-                                    NotificationManager.shared.testNotification()
-                                    let impactMed = UIImpactFeedbackGenerator(style: .medium)
-                                    impactMed.impactOccurred()
-                                }
+                                NotificationManager.shared.testNotification()
+                                let impactMed = UIImpactFeedbackGenerator(style: .medium)
+                                impactMed.impactOccurred()
                             }) {
                                 Text("Test Notification (5s)")
                                     .font(.system(size: 16, weight: .medium))
@@ -145,6 +143,8 @@ struct SettingsScreen: View {
                                     .padding(16)
                                     .frame(maxWidth: .infinity)
                             }
+                            .disabled(!isNotificationPermissionGranted)
+                            .opacity(isNotificationPermissionGranted ? 1.0 : 0.6)
                         }
                         .background(Color.white)
                         .cornerRadius(16)
