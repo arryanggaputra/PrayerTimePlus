@@ -65,6 +65,10 @@ class PrayerViewModel(application: Application) : AndroidViewModel(application) 
     // Cache raw timings to allow re-applying corrections without network call
     private var cachedRawTimings: Map<String, String>? = null
 
+    // App Theme
+    private val _appTheme = MutableStateFlow(app.prayertimeplus.com.ui.theme.AppTheme.GREEN)
+    val appTheme: StateFlow<app.prayertimeplus.com.ui.theme.AppTheme> = _appTheme.asStateFlow()
+
     private val prefsListener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         if (key != null) {
             if (key == "calc_method" || key == "juristic_method") {
@@ -73,6 +77,13 @@ class PrayerViewModel(application: Application) : AndroidViewModel(application) 
                  if (_latitude.value != 0.0) {
                      calculatePrayers(_latitude.value, _longitude.value)
                  }
+            } else if (key == "app_theme") {
+                val themeStr = PrayerPreferences.getAppTheme(getApplication())
+                try {
+                    _appTheme.value = app.prayertimeplus.com.ui.theme.AppTheme.valueOf(themeStr)
+                } catch (e: Exception) {
+                    _appTheme.value = app.prayertimeplus.com.ui.theme.AppTheme.GREEN
+                }
             } else if (key.startsWith("correction_") || key.startsWith("adzan_") || key.startsWith("notif_")) {
                 Log.i("PrayerViewModel", "Preference changed: $key, updating list")
                 cachedRawTimings?.let { updatePrayerListFromCache(it) }
@@ -118,6 +129,14 @@ class PrayerViewModel(application: Application) : AndroidViewModel(application) 
 
         // fetch today's Hijri date from Aladhan
         fetchHijriForToday()
+
+        // Init Theme
+        val themeStr = PrayerPreferences.getAppTheme(getApplication())
+        try {
+            _appTheme.value = app.prayertimeplus.com.ui.theme.AppTheme.valueOf(themeStr)
+        } catch (e: Exception) {
+            _appTheme.value = app.prayertimeplus.com.ui.theme.AppTheme.GREEN
+        }
     }
 
     fun setDefaultLocation() {

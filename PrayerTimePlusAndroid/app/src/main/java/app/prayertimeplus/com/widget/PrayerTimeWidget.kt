@@ -143,6 +143,18 @@ class PrayerTimeWidget : AppWidgetProvider() {
         )
         views.setOnClickPendingIntent(R.id.widget_container, pendingIntent)
 
+        // Apply Theme
+        val themeStr = PrayerPreferences.getAppTheme(context)
+        val (bgRes, accentColor, highlightColor) = when (themeStr) {
+            "BLUE" -> Triple(R.drawable.widget_background_blue, 0xFF42A5F5.toInt(), 0x331976D2.toInt())
+            "PURPLE" -> Triple(R.drawable.widget_background_purple, 0xFFBA68C8.toInt(), 0x337B1FA2.toInt())
+            "BROWN" -> Triple(R.drawable.widget_background_brown, 0xFF8D6E63.toInt(), 0x335D4037.toInt())
+            else -> Triple(R.drawable.widget_background_green, 0xFF25D366.toInt(), 0x33039E8C.toInt())
+        }
+        
+        views.setInt(R.id.widget_container, "setBackgroundResource", bgRes)
+        views.setTextColor(R.id.widget_prayer_name, accentColor)
+
         // Try to load cached prayer times first
         val cachedPrayerTimes = loadCachedPrayerTimes(context)
         val cachedHijriDate = loadCachedHijriDate(context)
@@ -150,7 +162,7 @@ class PrayerTimeWidget : AppWidgetProvider() {
         if (cachedPrayerTimes.isNotEmpty()) {
             // We have cached data - display it immediately
             Log.d("PrayerTimeWidget", "Using cached prayer times (${cachedPrayerTimes.size} prayers)")
-            displayPrayerTimes(context, views, cachedPrayerTimes, cachedHijriDate, appWidgetManager, appWidgetId)
+            displayPrayerTimes(context, views, cachedPrayerTimes, cachedHijriDate, appWidgetManager, appWidgetId, highlightColor)
         } else {
             // No cached data - show loading state
             Log.d("PrayerTimeWidget", "No cached data - showing loading state")
@@ -173,7 +185,7 @@ class PrayerTimeWidget : AppWidgetProvider() {
                     savePrayerTimesToCache(context, prayerTimes, hijriDate)
 
                     // Update widget with fresh data
-                    displayPrayerTimes(context, views, prayerTimes, hijriDate, appWidgetManager, appWidgetId)
+                    displayPrayerTimes(context, views, prayerTimes, hijriDate, appWidgetManager, appWidgetId, highlightColor)
                     Log.d("PrayerTimeWidget", "Widget updated with fresh data")
                 }
             } catch (e: Exception) {
@@ -199,7 +211,8 @@ class PrayerTimeWidget : AppWidgetProvider() {
         prayerTimes: List<Pair<String, String>>,
         hijriDate: String?,
         appWidgetManager: AppWidgetManager,
-        appWidgetId: Int
+        appWidgetId: Int,
+        highlightColor: Int
     ) {
         val now = Calendar.getInstance()
         val nowMinutes = now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE)
@@ -307,9 +320,8 @@ class PrayerTimeWidget : AppWidgetProvider() {
 
                 if (containerId != null && timeTextViewId != null && labelTextViewId != null) {
                     if (isCurrentPrayer) {
-                        // Highlight current prayer with semi-transparent GREEN (active color)
-                        // 0x33 alpha with 039E8C RGB
-                        views.setInt(containerId, "setBackgroundColor", 0x33039E8C.toInt())
+                        // Highlight current prayer
+                        views.setInt(containerId, "setBackgroundColor", highlightColor)
                         // Set text color to white
                         views.setTextColor(timeTextViewId, 0xFFFFFFFF.toInt())
                         views.setTextColor(labelTextViewId, 0xFFFFFFFF.toInt())

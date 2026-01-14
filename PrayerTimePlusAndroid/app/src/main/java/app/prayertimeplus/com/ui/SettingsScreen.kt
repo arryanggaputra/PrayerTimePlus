@@ -10,6 +10,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -19,10 +20,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
 import app.prayertimeplus.com.utils.PrayerPreferences
 
 @Composable
@@ -73,6 +77,41 @@ fun SettingsScreen(
                 .padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(24.dp)
         ) {
+            // Theme Selection Section
+            SettingsSection(title = "Appearance") {
+                 Column(modifier = Modifier.padding(vertical = 16.dp)) {
+                    Text(
+                        text = "App Theme",
+                        style = MaterialTheme.typography.bodyLarge,
+                        fontWeight = FontWeight.Medium,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                    )
+                     
+                     val context = LocalContext.current
+                     val currentThemeCode = PrayerPreferences.getAppTheme(context)
+
+                     
+                     Row(
+                         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                         horizontalArrangement = Arrangement.spacedBy(16.dp)
+                     ) {
+                         app.prayertimeplus.com.ui.theme.AppTheme.values().forEach { theme ->
+                             ThemeOption(
+                                 theme = theme,
+                                 isSelected = theme.name == currentThemeCode,
+                                 onSelect = {
+                                     PrayerPreferences.saveAppTheme(context, theme.name)
+
+                                 },
+
+                             )
+                         }
+                     }
+                     
+
+                 }
+            }
+
             // Calculation Configuration Section
             SettingsSection(title = "Calculation Method") {
                 Column {
@@ -467,3 +506,47 @@ fun CorrectionRow(name: String) {
         }
     }
 }
+
+@Composable
+fun ThemeOption(
+    theme: app.prayertimeplus.com.ui.theme.AppTheme,
+    isSelected: Boolean,
+    onSelect: () -> Unit
+) {
+    val color = when (theme) {
+        app.prayertimeplus.com.ui.theme.AppTheme.GREEN -> app.prayertimeplus.com.ui.theme.GreenPrimary
+        app.prayertimeplus.com.ui.theme.AppTheme.BLUE -> app.prayertimeplus.com.ui.theme.BluePrimary
+        app.prayertimeplus.com.ui.theme.AppTheme.PURPLE -> app.prayertimeplus.com.ui.theme.PurplePrimary
+        app.prayertimeplus.com.ui.theme.AppTheme.BROWN -> app.prayertimeplus.com.ui.theme.BrownPrimary
+        else -> Color.Gray
+    }
+
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier.clickable { onSelect() }
+    ) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .size(48.dp)
+                .clip(CircleShape)
+                .background(color)
+        ) {
+            if (isSelected) {
+                Icon(
+                    imageVector = Icons.Default.Check,
+                    contentDescription = "Selected",
+                    tint = Color.White
+                )
+            }
+        }
+        Spacer(modifier = Modifier.height(4.dp))
+        Text(
+            text = theme.displayName,
+            style = MaterialTheme.typography.labelMedium,
+            color = if (isSelected) MaterialTheme.colorScheme.primary else Color.Gray
+        )
+    }
+}
+
+

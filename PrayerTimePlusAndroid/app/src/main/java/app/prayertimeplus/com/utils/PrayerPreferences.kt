@@ -148,5 +148,18 @@ object PrayerPreferences {
         getPreferences(context).edit().putString(KEY_JURISTIC_METHOD, method).apply()
         WidgetUpdateHelper.updateWidgets(context)
     }
+
+    // Theme Configuration
+    private const val KEY_APP_THEME = "app_theme"
+
+    fun getAppTheme(context: Context): String {
+        return getPreferences(context).getString(KEY_APP_THEME, "GREEN") ?: "GREEN"
+    }
+
+    fun saveAppTheme(context: Context, theme: String) {
+        getPreferences(context).edit().putString(KEY_APP_THEME, theme).apply()
+        WidgetUpdateHelper.updateWidgets(context)
+    }
+
 }
 

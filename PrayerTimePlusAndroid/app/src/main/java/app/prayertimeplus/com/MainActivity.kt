@@ -44,8 +44,10 @@ class MainActivity : ComponentActivity() {
         PrayerNotificationManager.createNotificationChannel(this)
 
         setContent {
+            val appThemeState = vm.appTheme.collectAsState()
+
             // Force the app to use the light theme consistently
-            PrayerTimePlusTheme(darkTheme = false, dynamicColor = false) {
+            PrayerTimePlusTheme(darkTheme = false, dynamicColor = false, appTheme = appThemeState.value) {
                 val prayersState = vm.prayers.collectAsState(initial = emptyList())
                 val isLoadingState = vm.isLoading.collectAsState(initial = false)
                 val errorState = vm.errorMessage.collectAsState(initial = null)
