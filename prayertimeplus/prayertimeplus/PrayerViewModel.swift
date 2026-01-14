@@ -22,6 +22,8 @@ class PrayerViewModel: ObservableObject {
     @Published var calculationMethodName: String = ""
     
     var isLocationDenied: Bool {
+        // Only consider it denied if we WANT to use GPS but can't
+        if !PrayerPreferences.useGps() { return false }
         return authorizationStatus == .denied || authorizationStatus == .restricted
     }
     
@@ -49,7 +51,7 @@ class PrayerViewModel: ObservableObject {
         let savedCity = PrayerPreferences.getCity()
         let savedCountry = PrayerPreferences.getCountry()
         
-        if savedLat != 0.0 && savedLon != 0.0 && PrayerPreferences.useGps() {
+        if savedLat != 0.0 && savedLon != 0.0 {
              self.latitude = savedLat
              self.longitude = savedLon
              self.locationText = "\(savedCity), \(savedCountry)"
@@ -57,39 +59,13 @@ class PrayerViewModel: ObservableObject {
         } else {
             // Default load
             self.locationText = "\(savedCity), \(savedCountry)"
-            if savedLat != 0.0 { self.latitude = savedLat }
-            if savedLon != 0.0 { self.longitude = savedLon }
             fetchPrayers()
         }
         
-        // Listen to live location updates
-        locationManager.$location
-            .compactMap { $0 }
-            .sink { [weak self] loc in
-                guard let self = self else { return }
-                // Only update if moved significantly or first load
-                let newLat = loc.coordinate.latitude
-                let newLon = loc.coordinate.longitude
-                
-                // Simple check to avoid spamming API
-                if abs(newLat - self.latitude) > 0.001 || abs(newLon - self.longitude) > 0.001 {
-                    self.latitude = newLat
-                    self.longitude = newLon
-                    self.fetchPrayers()
-                }
-            }
-            .store(in: &cancellables)
-            
-        locationManager.$diffLocation
-            .compactMap { $0 }
-            .assign(to: &$locationText)
-            
-        
-        locationManager.$authorizationStatus
-            .assign(to: &$authorizationStatus)
-            
-        // Request permission
-        locationManager.requestPermission()
+        // Only listen/request if GPS is enabled
+        if PrayerPreferences.useGps() {
+            startLocationUpdates()
+        }
     }
     
     func refreshDataBackground() async -> UIBackgroundFetchResult {
@@ -211,5 +187,69 @@ class PrayerViewModel: ObservableObject {
     func scheduleNotifications() {
         // Remove city/country from locationText (it's formatted as "City, Country")
         NotificationManager.shared.scheduleNotifications(prayers: self.prayers, locationName: self.locationText)
+    }
+    
+    // MARK: - Manual Location
+    func setManualLocation(latitude: Double, longitude: Double, city: String, country: String) {
+        // Save preference
+        PrayerPreferences.saveManualLocation(latitude: latitude, longitude: longitude, city: city, country: country)
+        
+        // Stop GPS calls
+        locationManager.stopUpdating()
+        
+        // Update local state
+        self.latitude = latitude
+        self.longitude = longitude
+        self.locationText = "\(city), \(country)"
+        
+        // Refresh
+        self.fetchPrayers()
+        
+        // Force UI update for isLocationDenied check
+        self.objectWillChange.send()
+    }
+    
+    func toggleGps(enabled: Bool) {
+        if enabled {
+            PrayerPreferences.saveGpsLocation(latitude: self.latitude, longitude: self.longitude, city: PrayerPreferences.getCity(), country: PrayerPreferences.getCountry())
+            startLocationUpdates()
+        } else {
+            // Keep current location as manual
+            PrayerPreferences.saveLocation(city: PrayerPreferences.getCity(), country: PrayerPreferences.getCountry())
+            locationManager.stopUpdating()
+        }
+        // Force refresh of isLocationDenied
+        self.objectWillChange.send()
+    }
+    
+    private func startLocationUpdates() {
+        // Listen to live location updates
+        // Re-attach subscriptions if needed, but simplistically just ensuring we request permission/start
+        
+        locationManager.$location
+            .compactMap { $0 }
+            .sink { [weak self] loc in
+                guard let self = self, PrayerPreferences.useGps() else { return } // Double check flag
+                // Only update if moved significantly or first load
+                let newLat = loc.coordinate.latitude
+                let newLon = loc.coordinate.longitude
+                
+                if abs(newLat - self.latitude) > 0.001 || abs(newLon - self.longitude) > 0.001 {
+                    self.latitude = newLat
+                    self.longitude = newLon
+                    self.fetchPrayers()
+                }
+            }
+            .store(in: &cancellables)
+            
+        locationManager.$diffLocation
+            .compactMap { $0 }
+            .assign(to: &$locationText)
+            
+        locationManager.$authorizationStatus
+            .assign(to: &$authorizationStatus)
+            
+        locationManager.requestPermission()
+        locationManager.startUpdating()
     }
 }

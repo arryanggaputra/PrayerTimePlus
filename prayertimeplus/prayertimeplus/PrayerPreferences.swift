@@ -35,6 +35,15 @@ class PrayerPreferences {
         reloadWidgets()
     }
     
+    static func saveManualLocation(latitude: Double, longitude: Double, city: String, country: String) {
+        sharedDefaults.set(latitude, forKey: keyLatitude)
+        sharedDefaults.set(longitude, forKey: keyLongitude)
+        sharedDefaults.set(city, forKey: keyCity)
+        sharedDefaults.set(country, forKey: keyCountry)
+        sharedDefaults.set(false, forKey: keyUseGps)
+        reloadWidgets()
+    }
+    
     static func getCity() -> String {
         return sharedDefaults.string(forKey: keyCity) ?? "Jakarta"
     }

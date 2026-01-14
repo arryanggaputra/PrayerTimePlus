@@ -6,7 +6,7 @@ struct ContentView: View {
     var body: some View {
         Group {
             if viewModel.isLocationDenied {
-                LocationDeniedView()
+                LocationDeniedView(viewModel: viewModel)
             } else {
                 TabView {
                     PrayerHomeScreen(viewModel: viewModel)

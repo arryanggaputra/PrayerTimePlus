@@ -5,6 +5,7 @@ struct SettingsScreen: View {
     @ObservedObject var viewModel: PrayerViewModel
     let prayerNames = ["Fajr", "Sunrise", "Dhuhr", "Asr", "Maghrib", "Isha"]
     @State private var isNotificationPermissionGranted: Bool = true
+    @State private var showingManualLocation = false
     
     var body: some View {
         ZStack {
@@ -27,7 +28,77 @@ struct SettingsScreen: View {
                 
                 ScrollView {
                     VStack(alignment: .leading, spacing: 20) {
+                        
+                        // Location Section
+                        Text("Location")
+                            .font(.title3)
+                            .fontWeight(.bold)
+                            .padding(.top, 10)
+                            .padding(.horizontal, 20)
+                        
+                        VStack(spacing: 0) {
+                            // Current Location Display
+                            HStack {
+                                VStack(alignment: .leading) {
+                                    Text("Current Location")
+                                        .font(.system(size: 16, weight: .medium))
+                                        .foregroundColor(.primary)
+                                    
+                                    Text(viewModel.locationText)
+                                        .font(.caption)
+                                        .foregroundColor(.greenPrimary)
+                                }
+                                Spacer()
+                                Image(systemName: "mappin.and.ellipse")
+                                    .foregroundColor(.greenPrimary)
+                            }
+                            .padding(16)
                             
+                            Divider().padding(.leading, 16)
+                            
+                            // Use GPS Toggle
+                            HStack {
+                                Text("Use GPS")
+                                    .font(.system(size: 16, weight: .medium))
+                                    .foregroundColor(.primary)
+                                Spacer()
+                                Toggle("", isOn: Binding(
+                                    get: { PrayerPreferences.useGps() },
+                                    set: { viewModel.toggleGps(enabled: $0) }
+                                ))
+                                .labelsHidden()
+                            }
+                            .padding(16)
+                            
+                            // Manual Location Button (only if GPS is OFF)
+                            if !PrayerPreferences.useGps() {
+                                Divider().padding(.leading, 16)
+                                
+                                Button(action: {
+                                    showingManualLocation = true
+                                }) {
+                                    HStack {
+                                        Text("Edit Location Manually")
+                                            .font(.system(size: 16, weight: .medium))
+                                            .foregroundColor(.blue)
+                                        Spacer()
+                                        Image(systemName: "chevron.right")
+                                            .foregroundColor(.gray)
+                                            .font(.system(size: 14))
+                                    }
+                                    .padding(16)
+                                }
+                                .sheet(isPresented: $showingManualLocation) {
+                                    ManualLocationView(viewModel: viewModel)
+                                }
+                            }
+                        }
+                        .background(Color.white)
+                        .cornerRadius(16)
+                        .shadow(color: Color.black.opacity(0.05), radius: 10, x: 0, y: 2)
+                        .padding(.horizontal, 20)
+                            
+                        // Calculation Method Section
                         
                         // Calculation Method Section
                         Text("Calculation Method")
