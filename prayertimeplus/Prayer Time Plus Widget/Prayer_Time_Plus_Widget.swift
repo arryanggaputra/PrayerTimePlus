@@ -9,23 +9,33 @@ import WidgetKit
 import SwiftUI
 
 // MARK: - Provider
-struct Provider: AppIntentTimelineProvider {
+// MARK: - Provider
+struct Provider: TimelineProvider {
     let service = WidgetAPIService()
     
     func placeholder(in context: Context) -> SimpleEntry {
-        SimpleEntry(date: Date(), configuration: ConfigurationAppIntent(), prayerTimes: mockPrayerTimes(), hijriDate: "1 Rajab 1447 AH", location: "Jakarta")
+        SimpleEntry(date: Date(), prayerTimes: WidgetTimelineLogic.mockPrayerTimes(), hijriDate: "1 Rajab 1447 AH", location: "Jakarta")
     }
 
-    func snapshot(for configuration: ConfigurationAppIntent, in context: Context) async -> SimpleEntry {
-        // Return dummy data for snapshot/preview
-        SimpleEntry(date: Date(), configuration: configuration, prayerTimes: mockPrayerTimes(), hijriDate: "1 Rajab 1447 AH", location: "Jakarta")
+    func getSnapshot(in context: Context, completion: @escaping (SimpleEntry) -> Void) {
+        let entry = SimpleEntry(date: Date(), prayerTimes: WidgetTimelineLogic.mockPrayerTimes(), hijriDate: "1 Rajab 1447 AH", location: "Jakarta")
+        completion(entry)
     }
     
-    func timeline(for configuration: ConfigurationAppIntent, in context: Context) async -> Timeline<SimpleEntry> {
+    func getTimeline(in context: Context, completion: @escaping (Timeline<SimpleEntry>) -> Void) {
+        Task {
+            let timeline = await WidgetTimelineLogic.generateTimeline(service: service)
+            completion(timeline)
+        }
+    }
+}
+
+// MARK: - Shared Logic
+struct WidgetTimelineLogic {
+    static func generateTimeline(service: WidgetAPIService) async -> Timeline<SimpleEntry> {
         var entries: [SimpleEntry] = []
         let currentDate = Date()
         
-        // Fetch fresh data
         var prayerTimes: [WidgetPrayerItem] = []
         var hijriDate: String? = nil
         let locationInfo = service.getLocationInfo()
@@ -38,18 +48,16 @@ struct Provider: AppIntentTimelineProvider {
             print("Widget fetch failed: \(error)")
         }
         
-        // Create entries for the next few hours (e.g., every 15 mins to update countdown accurately)
-        // Note: Realistically, iOS limits update frequency. We'll update every 15 mins.
         for minuteOffset in stride(from: 0, to: 60 * 4, by: 15) {
             let entryDate = Calendar.current.date(byAdding: .minute, value: minuteOffset, to: currentDate)!
-            let entry = SimpleEntry(date: entryDate, configuration: configuration, prayerTimes: prayerTimes, hijriDate: hijriDate, location: locationText)
+            let entry = SimpleEntry(date: entryDate, prayerTimes: prayerTimes, hijriDate: hijriDate, location: locationText)
             entries.append(entry)
         }
 
         return Timeline(entries: entries, policy: .atEnd)
     }
     
-    func mockPrayerTimes() -> [WidgetPrayerItem] {
+    static func mockPrayerTimes() -> [WidgetPrayerItem] {
         return [
             WidgetPrayerItem(name: "Fajr", timeText: "04:30"),
             WidgetPrayerItem(name: "Sunrise", timeText: "06:00"),
@@ -64,7 +72,7 @@ struct Provider: AppIntentTimelineProvider {
 // MARK: - Entry
 struct SimpleEntry: TimelineEntry {
     let date: Date
-    let configuration: ConfigurationAppIntent
+    // Removed configuration as it was unused and caused iOS 15 compatibility issues
     let prayerTimes: [WidgetPrayerItem]
     let hijriDate: String?
     let location: String
@@ -302,29 +310,28 @@ struct Prayer_Time_Plus_Widget: Widget {
     let kind: String = "Prayer_Time_Plus_Widget"
 
     var body: some WidgetConfiguration {
-        AppIntentConfiguration(kind: kind, intent: ConfigurationAppIntent.self, provider: Provider()) { entry in
+        StaticConfiguration(kind: kind, provider: Provider()) { entry in
             Prayer_Time_Plus_WidgetEntryView(entry: entry)
-                .containerBackground(for: .widget) {
-                    Prayer_Time_Plus_WidgetEntryView(entry: entry).backgroundGradient
-                }
+                .background(Prayer_Time_Plus_WidgetEntryView(entry: entry).backgroundGradient)
         }
         .configurationDisplayName("Prayer Times")
         .description("See upcoming prayer times and countdown.")
-        .supportedFamilies([.systemSmall, .systemMedium]) // Medium fits this layout best
-        .contentMarginsDisabled() // Important: Disable default margins
+        .supportedFamilies([.systemSmall, .systemMedium])
+        .contentMarginsDisabled()
     }
 }
 
 // MARK: - Preview
-#Preview(as: .systemMedium) {
-    Prayer_Time_Plus_Widget()
-} timeline: {
-    SimpleEntry(date: .now, configuration: ConfigurationAppIntent(), prayerTimes: [
-        WidgetPrayerItem(name: "Fajr", timeText: "04:30"),
-        WidgetPrayerItem(name: "Sunrise", timeText: "06:00"),
-        WidgetPrayerItem(name: "Dhuhr", timeText: "12:00"),
-        WidgetPrayerItem(name: "Asr", timeText: "15:30"),
-        WidgetPrayerItem(name: "Maghrib", timeText: "18:15"),
-        WidgetPrayerItem(name: "Isha", timeText: "19:30")
-    ], hijriDate: "1 Jan 2026", location: "Bandung")
+struct Prayer_Time_Plus_Widget_Previews: PreviewProvider {
+    static var previews: some View {
+        Prayer_Time_Plus_WidgetEntryView(entry: SimpleEntry(date: .now, prayerTimes: [
+            WidgetPrayerItem(name: "Fajr", timeText: "04:30"),
+            WidgetPrayerItem(name: "Sunrise", timeText: "06:00"),
+            WidgetPrayerItem(name: "Dhuhr", timeText: "12:00"),
+            WidgetPrayerItem(name: "Asr", timeText: "15:30"),
+            WidgetPrayerItem(name: "Maghrib", timeText: "18:15"),
+            WidgetPrayerItem(name: "Isha", timeText: "19:30")
+        ], hijriDate: "1 Jan 2026", location: "Bandung"))
+        .previewContext(WidgetPreviewContext(family: .systemMedium))
+    }
 }
