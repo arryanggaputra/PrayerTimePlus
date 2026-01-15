@@ -99,120 +99,130 @@ struct Prayer_Time_Plus_WidgetEntryView : View {
     )
 
     var body: some View {
-         VStack(spacing: 0) {
-             // MARK: Top Section (Always Visible)
-             if family == .systemSmall {
-                 // SMALL WIDGET: Vertical Stack
-                 VStack(alignment: .leading, spacing: 0) {
-                     nextPrayerView
-                     Spacer()
-                     locationView
-                 }
-                 .frame(maxWidth: .infinity, alignment: .leading)
-                 .padding(.horizontal, 16)
-                 .padding(.top, 14)
-                 .padding(.bottom, 14)
-             } else {
-                 // MEDIUM WIDGET: Horizontal Stack
-                 HStack(alignment: .top) {
-                     // Left: Next Prayer Info (HERO)
-                     nextPrayerView
-                     
-                     Spacer()
-                     
-                     // Right: Location and Icon
-                     locationView
-                         .frame(maxHeight: .infinity, alignment: .topTrailing)
-                 }
-                 .padding(.horizontal, 16)
-                 .padding(.top, 14)
-                 .padding(.bottom, 8)
-             }
-             
-             // MARK: Divider & Bottom Section (Medium Only)
-             if family == .systemMedium {
-                 // Divider ( Subtle )
-                 Rectangle()
-                     .fill(Color.white.opacity(0.1))
-                     .frame(height: 1)
-                 
-                 // Prayer Times Row - Full Height Filling
-                 HStack(spacing: 0) {
-                     ForEach(Array(entry.prayerTimes.enumerated()), id: \.element.id) { index, item in
-                         let isCurrent = isCurrentPrayer(index: index, prayers: entry.prayerTimes, at: entry.date)
-                         
-                         VStack(spacing: 5) {
-                             Text(getShortName(item.name))
-                                 .font(.system(size: 11, weight: .bold))
-                                 .foregroundColor(isCurrent ? .white : inactiveText)
-                                 .textCase(.uppercase)
-                             
-                             Text(item.timeText)
-                                 .font(.system(size: 12, weight: .semibold)) // Clearer numbers
-                                 .foregroundColor(isCurrent ? .white : inactiveText)
-                         }
-                         .frame(maxWidth: .infinity, maxHeight: .infinity)
-                         .background(isCurrent ? activeGreen : Color.black.opacity(0.15)) // Slight dark tint for others?
-                         .overlay(
-                             // Right border separator except for last item
-                             Group {
-                                 if index < 5 && !isCurrent && !isNextIsCurrent(index: index, prayers: entry.prayerTimes, at: entry.date) {
-                                      Rectangle()
-                                         .fill(Color.white.opacity(0.05))
-                                         .frame(width: 1)
-                                         .frame(maxHeight: .infinity, alignment: .trailing)
-                                 }
-                             }, alignment: .trailing
-                         )
-                     }
-                 }
-                 // Allow this to take up remaining space, but give it a minimum "hefty" feel
-                 .frame(minHeight: 60)
-             } 
-         }
-     }
+        GeometryReader { geometry in
+            let totalWidth = geometry.size.width
+            
+            VStack(spacing: 0) {
+                // MARK: Top Section (Always Visible)
+                if family == .systemSmall {
+                    // SMALL WIDGET: Vertical Stack
+                    VStack(alignment: .leading, spacing: 0) {
+                        nextPrayerView(availableWidth: totalWidth - 32)
+                        Spacer()
+                        locationView
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 16)
+                    .padding(.top, 14)
+                    .padding(.bottom, 14)
+                } else {
+                    // MEDIUM WIDGET: Horizontal Stack
+                    HStack(alignment: .top) {
+                        // Left: Next Prayer Info (HERO)
+                        // Use ~60% of width for the text area to prevent clipping
+                        nextPrayerView(availableWidth: (totalWidth - 32) * 0.6)
+                        
+                        Spacer()
+                        
+                        // Right: Location and Icon
+                        locationView
+                            .frame(maxHeight: .infinity, alignment: .topTrailing)
+                    }
+                    .padding(.horizontal, 16)
+                    .padding(.top, 14)
+                    .padding(.bottom, 8)
+                }
+                
+                // MARK: Divider & Bottom Section (Medium Only)
+                if family == .systemMedium {
+                    // Divider ( Subtle )
+                    Rectangle()
+                        .fill(Color.white.opacity(0.1))
+                        .frame(height: 1)
+                    
+                    // Prayer Times Row - Full Height Filling
+                    HStack(spacing: 0) {
+                        ForEach(Array(entry.prayerTimes.enumerated()), id: \.element.id) { index, item in
+                            let isCurrent = isCurrentPrayer(index: index, prayers: entry.prayerTimes, at: entry.date)
+                            
+                            VStack(spacing: 0) {
+                                Text(getShortName(item.name))
+                                    .font(.system(size: 11, weight: .bold))
+                                    .foregroundColor(isCurrent ? .white : inactiveText)
+                                    .textCase(.uppercase).minimumScaleFactor(0.5)
+                                
+                                
+                                Text(item.timeText)
+                                    .font(.system(size: 12, weight: .semibold)) // Clearer numbers
+                                    .foregroundColor(isCurrent ? .white : inactiveText)
+                                    .minimumScaleFactor(0.5)
+                            }
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                            .background(isCurrent ? activeGreen : Color.black.opacity(0.15)) // Slight dark tint for others?
+                            .overlay(
+                                // Right border separator except for last item
+                                Group {
+                                    if index < 5 && !isCurrent && !isNextIsCurrent(index: index, prayers: entry.prayerTimes, at: entry.date) {
+                                        Rectangle()
+                                            .fill(Color.white.opacity(0.05))
+                                            .frame(width: 1)
+                                            .frame(maxHeight: .infinity, alignment: .trailing)
+                                    }
+                                }, alignment: .trailing
+                            )
+                        }
+                    }
+                    
+                }
+            }
+        }
+    }
  
      // MARK: - Subviews
      
-     var nextPrayerView: some View {
-         VStack(alignment: .leading, spacing: 0) {
-             let nextPrayer = getNextPrayer(at: entry.date, prayers: entry.prayerTimes)
-             
-             HStack {
-                 Text(nextPrayer?.name ?? "Loading")
-                     .font(.system(size: 12, weight: .medium)) // Larger
-                     .foregroundColor(accentGreen)
-                     .padding(.bottom, 2)
-                 
-                 if let hijri = entry.hijriDate {
-                     Text("- \(hijri)")
-                         .font(.system(size: 12, weight: .medium))
-                         .foregroundColor(accentGreen)
-                         .padding(.bottom, 2)
-                         .lineLimit(1)
-                         .minimumScaleFactor(0.8)
-                 }
-             }
-             
-             Text(nextPrayer?.timeText ?? "--:--")
-                 .font(.system(size: family == .systemSmall ? 34 : 46, weight: .semibold)) // Optimized for Small
-                 .foregroundColor(.white)
-                 .padding(.bottom, 4)
-                 .minimumScaleFactor(0.8)
-             
-             if let next = nextPrayer {
-                 Text(getCountdown(to: next.timeText, targetName: next.name, currentDate: entry.date))
-                     .font(.system(size: family == .systemSmall ? 11 : 13, weight: .medium))
-                     .foregroundColor(.white.opacity(0.95))
-                     .lineLimit(1) // Prevent wrapping
-                     .minimumScaleFactor(0.9)
-             } else {
-                 Text("Loading...")
-                     .font(.system(size: 12))
-                     .foregroundColor(.white)
-             }
-         }
-     }
+     func nextPrayerView(availableWidth: CGFloat) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            let nextPrayer = getNextPrayer(at: entry.date, prayers: entry.prayerTimes)
+            
+            HStack {
+                Text(nextPrayer?.name ?? "Loading")
+                    .font(.system(size: 16, weight: .medium)) // Larger
+                    .foregroundColor(accentGreen)
+                    .padding(.bottom, 2)
+                
+                if let hijri = entry.hijriDate {
+                    Text("- \(hijri)")
+                        .font(.system(size: 16, weight: .medium))
+                        .foregroundColor(accentGreen)
+                        .padding(.bottom, 2)
+                        .lineLimit(1)
+                }
+            }
+            
+            // Dynamic Font Size Calculation
+            // Base divisor: 3.5 provides a safe ratio for 5 chars (00:00) with monospaced digits.
+            // Min: 26 (safer for SE 1 Gen), Max: 60 (large on Pro Max)
+            let fontSize = max(26, min(availableWidth / 3.5, 40))
+
+            Text(nextPrayer?.timeText ?? "--:--")
+                .font(.system(size: fontSize, weight: .semibold))
+                .monospacedDigit()
+                .foregroundColor(.white)
+                .padding(.bottom, 4)
+            
+            if let next = nextPrayer {
+                Text(getCountdown(to: next.timeText, targetName: next.name, currentDate: entry.date))
+                    .font(.system(size: family == .systemSmall ? 11 : 13, weight: .medium))
+                    .foregroundColor(.white.opacity(0.95))
+                    .lineLimit(1) // Prevent wrapping
+                    .minimumScaleFactor(0.9)
+            } else {
+                Text("Loading...")
+                    .font(.system(size: 12))
+                    .foregroundColor(.white)
+            }
+        }
+    }
      
      var locationView: some View {
          // Right: Location and Icon
@@ -312,12 +322,25 @@ struct Prayer_Time_Plus_Widget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: kind, provider: Provider()) { entry in
             Prayer_Time_Plus_WidgetEntryView(entry: entry)
-                .background(Prayer_Time_Plus_WidgetEntryView(entry: entry).backgroundGradient)
+                .widgetBackground(Prayer_Time_Plus_WidgetEntryView(entry: entry).backgroundGradient)
         }
         .configurationDisplayName("Prayer Times")
         .description("See upcoming prayer times and countdown.")
         .supportedFamilies([.systemSmall, .systemMedium])
         .contentMarginsDisabled()
+    }
+}
+
+extension View {
+    @ViewBuilder
+    func widgetBackground(_ backgroundView: some View) -> some View {
+        if #available(iOS 17.0, *) {
+            self.containerBackground(for: .widget) {
+                backgroundView
+            }
+        } else {
+            self.background(backgroundView)
+        }
     }
 }
 
