@@ -35,6 +35,13 @@ struct ManualLocationView: View {
                 }
                 .padding()
                 
+                if searchText.isEmpty && searchResults.isEmpty {
+                    Text("Type the city name and press search")
+                        .font(.caption)
+                        .foregroundColor(.gray)
+                        .padding(.top, -8)
+                }
+                
                 if isSearching {
                     ProgressView()
                         .padding()

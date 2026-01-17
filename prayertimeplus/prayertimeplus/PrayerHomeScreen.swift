@@ -2,6 +2,7 @@ import SwiftUI
 
 struct PrayerHomeScreen: View {
     @ObservedObject var viewModel: PrayerViewModel
+    var onLocationTap: () -> Void
     
     var body: some View {
         ZStack {
@@ -11,16 +12,19 @@ struct PrayerHomeScreen: View {
                 // Header Area
                 HeaderView(
                     viewModel: viewModel,
-                    timeNow: viewModel.timeNow
+                    timeNow: viewModel.timeNow,
+                    onLocationTap: onLocationTap
                 )
                 
                 // List Area
                 PrayerListView(
                     prayers: viewModel.prayers,
+                    calculationMethod: viewModel.calculationMethodName,
                     isLoading: viewModel.isLoading,
                     errorMessage: viewModel.errorMessage,
                     timeNow: viewModel.timeNow,
-                    onRetry: { viewModel.retry() }
+                    onRetry: { viewModel.retry() },
+                    onSettingsTap: onLocationTap // Reusing the settings navigation logic
                 )
                 
                 Spacer()
@@ -33,6 +37,7 @@ struct PrayerHomeScreen: View {
 struct HeaderView: View {
     @ObservedObject var viewModel: PrayerViewModel
     let timeNow: Date
+    var onLocationTap: () -> Void
     
     private var dateFormatter: DateFormatter {
         let f = DateFormatter()
@@ -68,18 +73,13 @@ struct HeaderView: View {
                         Text(viewModel.hijriDate ?? "—")
                             .font(.caption2)
                             .foregroundColor(.white.opacity(0.65))
-                        
-                        Text(viewModel.calculationMethodName)
-                            .font(.system(size: 10))
-                            .foregroundColor(.white.opacity(0.5))
-                            .lineLimit(1)
                     }
                     
                     Spacer()
                     
                     // Location Button
                     Button(action: {
-                        viewModel.requestLocationUpdate()
+                        onLocationTap()
                     }) {
                         HStack(spacing: 4) {
                             Image(systemName: "location.fill")
@@ -183,10 +183,12 @@ struct HeaderView: View {
 
 struct PrayerListView: View {
     let prayers: [PrayerItem]
+    let calculationMethod: String
     let isLoading: Bool
     let errorMessage: String?
     let timeNow: Date
     let onRetry: () -> Void
+    let onSettingsTap: () -> Void
     
     // Logic to find current prayer index
     var currentPrayerIndex: Int? {
@@ -238,6 +240,30 @@ struct PrayerListView: View {
             } else {
                 ScrollView {
                     VStack(spacing: 12) {
+                        // Calculation Method Hint
+                        Button(action: {
+                            onSettingsTap()
+                        }) {
+                            HStack {
+                                Image(systemName: "info.circle.fill")
+                                    .foregroundColor(.gray)
+                                Text("Calculation Method")
+                                    .font(.caption)
+                                    .foregroundColor(.gray)
+                                Spacer()
+                                Text(calculationMethod)
+                                    .font(.caption)
+                                    .fontWeight(.medium)
+                                    .foregroundColor(.primary)
+                                    .multilineTextAlignment(.trailing)
+                                Image(systemName: "chevron.right")
+                                    .font(.caption)
+                                    .foregroundColor(.gray)
+                            }
+                            .padding(.horizontal)
+                            .padding(.bottom, 8)
+                        }
+
                         let currentIdx = currentPrayerIndex
                         ForEach(Array(prayers.enumerated()), id: \.element.id) { index, prayer in
                             PrayerRow(

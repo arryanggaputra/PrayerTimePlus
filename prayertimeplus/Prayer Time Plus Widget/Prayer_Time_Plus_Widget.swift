@@ -202,20 +202,25 @@ struct Prayer_Time_Plus_WidgetEntryView : View {
             // Dynamic Font Size Calculation
             // Base divisor: 3.5 provides a safe ratio for 5 chars (00:00) with monospaced digits.
             // Min: 26 (safer for SE 1 Gen), Max: 60 (large on Pro Max)
-            let fontSize = max(26, min(availableWidth / 3.5, 40))
+            let fontSize = max(26, min(availableWidth / 3.5, 38))
 
             Text(nextPrayer?.timeText ?? "--:--")
                 .font(.system(size: fontSize, weight: .semibold))
                 .monospacedDigit()
                 .foregroundColor(.white)
-                .padding(.bottom, 4)
+                .padding(.bottom, 2)
             
-            if let next = nextPrayer {
-                Text(getCountdown(to: next.timeText, targetName: next.name, currentDate: entry.date))
-                    .font(.system(size: family == .systemSmall ? 11 : 13, weight: .medium))
-                    .foregroundColor(.white.opacity(0.95))
-                    .lineLimit(1) // Prevent wrapping
-                    .minimumScaleFactor(0.9)
+            if let targetDate = getNextPrayerDate(at: entry.date, prayers: entry.prayerTimes) {
+                HStack(spacing: 0) {
+                    Text("In ")
+                    Text(targetDate, style: .timer)
+                        .multilineTextAlignment(.leading)
+                }
+                .font(.system(size: family == .systemSmall ? 11 : 16, weight: .medium))
+                .foregroundColor(.white.opacity(0.95))
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+                .monospacedDigit()
             } else {
                 Text("Loading...")
                     .font(.system(size: 12))
@@ -294,24 +299,35 @@ struct Prayer_Time_Plus_WidgetEntryView : View {
         }
     }
     
-    func getCountdown(to targetTime: String, targetName: String, currentDate: Date) -> String {
+
+    
+    func getNextPrayerDate(at date: Date, prayers: [WidgetPrayerItem]) -> Date? {
         let calendar = Calendar.current
-        let currentMinutes = calendar.component(.hour, from: currentDate) * 60 + calendar.component(.minute, from: currentDate)
-        let targetMinutes = timeToMinutes(targetTime)
+        let currentMinutes = calendar.component(.hour, from: date) * 60 + calendar.component(.minute, from: date)
         
-        var diff = targetMinutes - currentMinutes
-        if diff < 0 {
-            diff += 24 * 60
+        // Find next prayer (today)
+        if let next = prayers.first(where: { timeToMinutes($0.timeText) > currentMinutes }) {
+            return createDate(from: next.timeText, baseDate: date)
         }
         
-        let hrs = diff / 60
-        let mins = diff % 60
-        
-        if hrs > 0 {
-            return "In \(hrs) hrs, \(mins) min"
-        } else {
-            return "In \(mins) min"
+        // No more prayers today, find first prayer of tomorrow
+        // In a real app with accurate dates, we might want to check the *next day's* specific times.
+        // For this widget, reusing today's times for tomorrow is a reasonable fallback if next day data isn't readily passed.
+        if let first = prayers.first {
+            if let d = createDate(from: first.timeText, baseDate: date) {
+                return calendar.date(byAdding: .day, value: 1, to: d)
+            }
         }
+        return nil
+    }
+    
+    func createDate(from timeText: String, baseDate: Date) -> Date? {
+        let parts = timeText.split(separator: ":")
+        guard parts.count == 2,
+              let h = Int(parts[0]),
+              let m = Int(parts[1]) else { return nil }
+        
+        return Calendar.current.date(bySettingHour: h, minute: m, second: 0, of: baseDate)
     }
 }
 
