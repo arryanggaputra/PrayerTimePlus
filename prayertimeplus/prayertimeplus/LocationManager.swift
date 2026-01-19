@@ -46,7 +46,8 @@ class LocationManager: NSObject, ObservableObject, CLLocationManagerDelegate {
                         latitude: loc.coordinate.latitude,
                         longitude: loc.coordinate.longitude,
                         city: city,
-                        country: country
+                        country: country,
+                        timeZoneIdentifier: TimeZone.current.identifier
                     )
                     
                     // Force widget update

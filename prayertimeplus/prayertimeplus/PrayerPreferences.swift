@@ -7,6 +7,7 @@ class PrayerPreferences {
     private static let keyCountry = "country"
     private static let keyLatitude = "latitude"
     private static let keyLongitude = "longitude"
+    private static let keyTimeZone = "timezone_id"
     private static let keyUseGps = "use_gps"
     
     private static let suiteName = "group.com.prayertimeplus.shared"
@@ -19,27 +20,30 @@ class PrayerPreferences {
         WidgetCenter.shared.reloadAllTimelines()
     }
     
-    static func saveLocation(city: String, country: String) {
+    static func saveLocation(city: String, country: String, timeZoneIdentifier: String) {
         sharedDefaults.set(city, forKey: keyCity)
         sharedDefaults.set(country, forKey: keyCountry)
+        sharedDefaults.set(timeZoneIdentifier, forKey: keyTimeZone)
         sharedDefaults.set(false, forKey: keyUseGps)
         reloadWidgets()
     }
     
-    static func saveGpsLocation(latitude: Double, longitude: Double, city: String, country: String) {
+    static func saveGpsLocation(latitude: Double, longitude: Double, city: String, country: String, timeZoneIdentifier: String) {
         sharedDefaults.set(latitude, forKey: keyLatitude)
         sharedDefaults.set(longitude, forKey: keyLongitude)
         sharedDefaults.set(city, forKey: keyCity)
         sharedDefaults.set(country, forKey: keyCountry)
+        sharedDefaults.set(timeZoneIdentifier, forKey: keyTimeZone)
         sharedDefaults.set(true, forKey: keyUseGps)
         reloadWidgets()
     }
     
-    static func saveManualLocation(latitude: Double, longitude: Double, city: String, country: String) {
+    static func saveManualLocation(latitude: Double, longitude: Double, city: String, country: String, timeZoneIdentifier: String) {
         sharedDefaults.set(latitude, forKey: keyLatitude)
         sharedDefaults.set(longitude, forKey: keyLongitude)
         sharedDefaults.set(city, forKey: keyCity)
         sharedDefaults.set(country, forKey: keyCountry)
+        sharedDefaults.set(timeZoneIdentifier, forKey: keyTimeZone)
         sharedDefaults.set(false, forKey: keyUseGps)
         reloadWidgets()
     }
@@ -50,6 +54,13 @@ class PrayerPreferences {
     
     static func getCountry() -> String {
         return sharedDefaults.string(forKey: keyCountry) ?? "Indonesia"
+    }
+    
+    static func getTimeZone() -> TimeZone {
+        if let id = sharedDefaults.string(forKey: keyTimeZone), let tz = TimeZone(identifier: id) {
+            return tz
+        }
+        return .current
     }
     
     static func getLocation() -> (Double, Double) {

@@ -239,7 +239,7 @@ struct PrayerListView: View {
                  Button("Retry") { onRetry() }
             } else {
                 ScrollView {
-                    VStack(spacing: 12) {
+                    VStack(spacing: 8) {
                         // Calculation Method Hint
                         Button(action: {
                             onSettingsTap()
@@ -263,6 +263,13 @@ struct PrayerListView: View {
                             .padding(.horizontal)
                             .padding(.bottom, 8)
                         }
+
+                        // Hint Text
+                        Text("For precise prayer times, please select the calculation method that matches your local standard.")
+                            .font(.caption2)
+                            .foregroundColor(.gray)
+                            .multilineTextAlignment(.center)
+                            .padding(.bottom, 8)
 
                         let currentIdx = currentPrayerIndex
                         ForEach(Array(prayers.enumerated()), id: \.element.id) { index, prayer in
@@ -324,7 +331,8 @@ struct PrayerRow: View {
                 .fontWeight(.bold)
                 .foregroundColor(isCurrent ? .white : .primary)
         }
-        .padding()
+        .padding(.vertical, 10)
+        .padding(.horizontal, 12)
         .background(
             Group {
                 if isCurrent {

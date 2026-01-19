@@ -101,12 +101,14 @@ struct ManualLocationView: View {
         
         let city = placemark.locality ?? placemark.subAdministrativeArea ?? placemark.name ?? "Unknown"
         let country = placemark.country ?? ""
+        let timeZoneId = placemark.timeZone?.identifier ?? "UTC"
         
         viewModel.setManualLocation(
             latitude: location.coordinate.latitude,
             longitude: location.coordinate.longitude,
             city: city,
-            country: country
+            country: country,
+            timeZoneIdentifier: timeZoneId
         )
         
         presentationMode.wrappedValue.dismiss()

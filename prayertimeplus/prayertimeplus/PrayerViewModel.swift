@@ -19,7 +19,9 @@ class PrayerViewModel: ObservableObject {
     @Published var latitude: Double = -6.2088 // Jakarta default
     @Published var longitude: Double = 106.8456
     @Published var authorizationStatus: CLAuthorizationStatus = .notDetermined
+
     @Published var calculationMethodName: String = ""
+    @Published var timeZone: TimeZone = .current
     
     var isLocationDenied: Bool {
         // Only consider it denied if we WANT to use GPS but can't
@@ -55,10 +57,12 @@ class PrayerViewModel: ObservableObject {
              self.latitude = savedLat
              self.longitude = savedLon
              self.locationText = "\(savedCity), \(savedCountry)"
+             self.timeZone = PrayerPreferences.getTimeZone()
              fetchPrayers()
         } else {
             // Default load
             self.locationText = "\(savedCity), \(savedCountry)"
+            self.timeZone = PrayerPreferences.getTimeZone()
             fetchPrayers()
         }
         
@@ -102,6 +106,7 @@ class PrayerViewModel: ObservableObject {
             latitude: latitude,
             longitude: longitude,
             date: Date(),
+            timeZone: self.timeZone,
             method: method,
             juristic: juristic
         )
@@ -190,9 +195,9 @@ class PrayerViewModel: ObservableObject {
     }
     
     // MARK: - Manual Location
-    func setManualLocation(latitude: Double, longitude: Double, city: String, country: String) {
+    func setManualLocation(latitude: Double, longitude: Double, city: String, country: String, timeZoneIdentifier: String) {
         // Save preference
-        PrayerPreferences.saveManualLocation(latitude: latitude, longitude: longitude, city: city, country: country)
+        PrayerPreferences.saveManualLocation(latitude: latitude, longitude: longitude, city: city, country: country, timeZoneIdentifier: timeZoneIdentifier)
         
         // Stop GPS calls
         locationManager.stopUpdating()
@@ -201,6 +206,12 @@ class PrayerViewModel: ObservableObject {
         self.latitude = latitude
         self.longitude = longitude
         self.locationText = "\(city), \(country)"
+        
+        if let tz = TimeZone(identifier: timeZoneIdentifier) {
+            self.timeZone = tz
+        } else {
+            self.timeZone = .current
+        }
         
         // Refresh
         self.fetchPrayers()
@@ -211,11 +222,11 @@ class PrayerViewModel: ObservableObject {
     
     func toggleGps(enabled: Bool) {
         if enabled {
-            PrayerPreferences.saveGpsLocation(latitude: self.latitude, longitude: self.longitude, city: PrayerPreferences.getCity(), country: PrayerPreferences.getCountry())
+            PrayerPreferences.saveGpsLocation(latitude: self.latitude, longitude: self.longitude, city: PrayerPreferences.getCity(), country: PrayerPreferences.getCountry(), timeZoneIdentifier: TimeZone.current.identifier)
             startLocationUpdates()
         } else {
             // Keep current location as manual
-            PrayerPreferences.saveLocation(city: PrayerPreferences.getCity(), country: PrayerPreferences.getCountry())
+            PrayerPreferences.saveLocation(city: PrayerPreferences.getCity(), country: PrayerPreferences.getCountry(), timeZoneIdentifier: self.timeZone.identifier)
             locationManager.stopUpdating()
         }
         // Force refresh of isLocationDenied
@@ -237,6 +248,7 @@ class PrayerViewModel: ObservableObject {
                 if abs(newLat - self.latitude) > 0.001 || abs(newLon - self.longitude) > 0.001 {
                     self.latitude = newLat
                     self.longitude = newLon
+                    self.timeZone = .current // Assume GPS location matches current device timezone
                     self.fetchPrayers()
                 }
             }
