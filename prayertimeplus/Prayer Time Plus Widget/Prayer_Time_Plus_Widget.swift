@@ -600,6 +600,132 @@ extension View {
     }
 }
 
+// MARK: - Next Prayer Widget Entry View
+struct NextPrayerWidgetEntryView: View {
+    var entry: Provider.Entry
+    @Environment(\.widgetFamily) var family
+    
+    var body: some View {
+        if #available(iOS 16.0, *) {
+            switch family {
+            case .accessoryRectangular:
+                NextPrayerLockScreenView(entry: entry)
+            default:
+                SmallNextPrayerWidgetView(entry: entry)
+                    .widgetBackground(AnyView(Color(red: 0.05, green: 0.1, blue: 0.15)))
+            }
+        } else {
+            SmallNextPrayerWidgetView(entry: entry)
+                .widgetBackground(AnyView(Color(red: 0.05, green: 0.1, blue: 0.15)))
+        }
+    }
+}
+
+struct NextPrayerLockScreenView: View {
+    var entry: Provider.Entry
+    
+    var body: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            let nextPrayer = WidgetHelpers.getNextPrayer(at: entry.date, prayers: entry.prayerTimes)
+            let nextDate = WidgetHelpers.getNextPrayerDate(at: entry.date, prayers: entry.prayerTimes)
+            
+            HStack(alignment: .firstTextBaseline) {
+                Text(nextPrayer?.name ?? "Prayer")
+                    .font(.headline)
+                    .bold()
+                
+                Spacer()
+                
+                HStack(spacing: 2) {
+                    Image(systemName: "location.fill")
+                        .font(.caption2)
+                    Text(entry.location)
+                        .font(.caption)
+                        .lineLimit(1)
+                }
+            }
+            
+            // Time & Timer
+            HStack(alignment: .firstTextBaseline) {
+                Text(nextPrayer?.timeText ?? "--:--")
+                    .font(.system(size: 36, weight: .bold, design: .rounded))
+                    .monospacedDigit()
+                    .minimumScaleFactor(0.6)
+                
+                Spacer()
+                
+                if let target = nextDate {
+                     Text(target, style: .timer)
+                        .font(.system(size: 15, weight: .semibold))
+                        .monospacedDigit()
+                        .multilineTextAlignment(.trailing)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+struct SmallNextPrayerWidgetView: View {
+    var entry: Provider.Entry
+    
+    // Colors based on Android XML
+    let accentGreen = Color(red: 111/255, green: 207/255, blue: 151/255) // #6FCF97 for Next Prayer Name
+    
+    var body: some View {
+         VStack(alignment: .leading, spacing: 4) { // Changed alignment to leading for small widget
+                let nextPrayer = WidgetHelpers.getNextPrayer(at: entry.date, prayers: entry.prayerTimes)
+                
+                // Next Prayer Name
+                Text(nextPrayer?.name ?? "Prayer")
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundColor(.white)
+                
+                // Next Prayer Time
+                Text(nextPrayer?.timeText ?? "--:--")
+                    .font(.system(size: 32, weight: .bold)) // Larger for focus
+                    .foregroundColor(.white)
+             
+                Spacer()
+                
+                // Location
+                HStack(spacing: 4) {
+                    Image(systemName: "location.fill")
+                        .font(.caption2)
+                        .foregroundColor(.white.opacity(0.6))
+                    Text(entry.location)
+                        .font(.system(size: 11))
+                        .foregroundColor(.white.opacity(0.6))
+                        .lineLimit(1)
+                }
+            }
+            .padding()
+            .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+struct Next_Prayer_Widget: Widget {
+    let kind: String = "Next_Prayer_Widget"
+
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: kind, provider: Provider()) { entry in
+            NextPrayerWidgetEntryView(entry: entry)
+        }
+        .configurationDisplayName("Next Prayer Focus")
+        .description("Shows the next prayer time and location.")
+        .supportedFamilies(supportedFamilies)
+        .contentMarginsDisabled()
+    }
+    
+    var supportedFamilies: [WidgetFamily] {
+        if #available(iOS 16.0, *) {
+            return [.systemSmall, .accessoryRectangular]
+        } else {
+            return [.systemSmall]
+        }
+    }
+}
+
 // MARK: - Preview
 struct Prayer_Time_Plus_Widget_Previews: PreviewProvider {
     static var previews: some View {
