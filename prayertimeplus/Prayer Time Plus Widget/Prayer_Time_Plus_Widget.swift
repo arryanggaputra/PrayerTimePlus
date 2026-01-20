@@ -225,34 +225,12 @@ struct Prayer_Time_Plus_WidgetEntryView : View {
     )
 
     var body: some View {
-        Group {
-            if #available(iOS 16.0, *) {
-                switch family {
-                case .systemSmall, .systemMedium:
-                    systemWidgetView
-                case .accessoryInline:
-                    AccessoryInlineView(entry: entry)
-                @unknown default:
-                    systemWidgetView
-                }
-            } else {
-                systemWidgetView
-            }
-        }
-        .widgetBackground(backgroundForFamily)
+        systemWidgetView
+            .widgetBackground(backgroundForFamily)
     }
 
     var backgroundForFamily: some View {
-        if #available(iOS 16.0, *) {
-            switch family {
-            case .accessoryInline:
-                return AnyView(Color.clear)
-            default:
-                return AnyView(backgroundGradient)
-            }
-        } else {
-             return AnyView(backgroundGradient)
-        }
+        return AnyView(backgroundGradient)
     }
 
     var systemWidgetView: some View {
@@ -407,17 +385,6 @@ struct Prayer_Time_Plus_WidgetEntryView : View {
      }
     
    
-    struct AccessoryInlineView: View {
-        var entry: Provider.Entry
-        
-        var body: some View {
-            let nextPrayer = WidgetHelpers.getNextPrayer(at: entry.date, prayers: entry.prayerTimes)
-            let timeText = nextPrayer?.timeText ?? "--:--"
-            let name = nextPrayer?.name ?? "Prayer"
-            
-            Text("\(name) \(timeText)")
-        }
-    }
 }
 
 // MARK: - Classic Widget Configuration
@@ -435,30 +402,16 @@ struct Prayer_Time_Plus_Widget: Widget {
     }
     
     var supportedFamilies: [WidgetFamily] {
-        if #available(iOS 16.0, *) {
-            return [.systemSmall, .systemMedium, .accessoryInline]
-        } else {
-            return [.systemSmall, .systemMedium]
-        }
+        return [.systemSmall, .systemMedium]
     }
 }
 
 // MARK: - New Grid Widget Entry View
 struct GridWidgetEntryView: View {
     var entry: Provider.Entry
-    @Environment(\.widgetFamily) var family
     
     var body: some View {
-        if #available(iOS 16.0, *) {
-            switch family {
-            case .accessoryInline:
-                GridAccessoryRectangularView(entry: entry)
-            default:
-                MediumGridWidgetView(entry: entry)
-            }
-        } else {
-            MediumGridWidgetView(entry: entry)
-        }
+        MediumGridWidgetView(entry: entry)
     }
 }
 
@@ -546,59 +499,6 @@ struct MediumGridWidgetView: View {
     }
 }
 
-// MARK: - Lock Screen Grid Layout
-struct GridAccessoryRectangularView: View {
-    var entry: Provider.Entry
-    
-    // 2 Rows x 3 Columns Layout
-    // Row 1: Fajr(0), Sunrise(1), Dhuhr(2)
-    // Row 2: Asr(3), Maghrib(4), Isha(5)
-    
-    var body: some View {
-        VStack(spacing: 2) { // Tight spacing for Lock Screen
-            // Row 1
-            HStack(spacing: 4) {
-                prayerItemView(index: 0)
-                Spacer()
-                prayerItemView(index: 1)
-                Spacer()
-                prayerItemView(index: 2)
-            }
-            
-            // Row 2
-            HStack(spacing: 4) {
-                prayerItemView(index: 3)
-                Spacer()
-                prayerItemView(index: 4)
-                Spacer()
-                prayerItemView(index: 5)
-            }
-        }
-    }
-    
-    @ViewBuilder
-    func prayerItemView(index: Int) -> some View {
-        if index < entry.prayerTimes.count {
-            let item = entry.prayerTimes[index]
-            let isCurrent = WidgetHelpers.isCurrentPrayer(index: index, prayers: entry.prayerTimes, at: entry.date)
-            
-            HStack(spacing: 2) {
-                Text(WidgetHelpers.getTwoLetterName(item.name))
-                    .font(.system(size: 12, weight: .bold)) // Slightly smaller for LS
-                
-                Text(item.timeText)
-                    .font(.system(size: 12, weight: .bold, design: .monospaced))
-            }
-            .foregroundColor(.white)
-            .padding(.horizontal, 3)
-            .padding(.vertical, 1)
-            .background(
-                RoundedRectangle(cornerRadius: 3)
-                    .stroke(isCurrent ? Color.white : Color.clear, lineWidth: 1)
-            )
-        }
-    }
-}
 
 struct Prayer_Time_Grid_Widget: Widget {
     let kind: String = "Prayer_Time_Grid_Widget"
@@ -614,11 +514,7 @@ struct Prayer_Time_Grid_Widget: Widget {
     }
     
     var supportedFamilies: [WidgetFamily] {
-        if #available(iOS 16.0, *) {
-            return [.systemMedium, .accessoryInline]
-        } else {
-            return [.systemMedium]
-        }
+        return [.systemMedium]
     }
 }
 
