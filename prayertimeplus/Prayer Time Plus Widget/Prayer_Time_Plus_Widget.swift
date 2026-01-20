@@ -127,12 +127,12 @@ struct WidgetHelpers {
     
     static func getShortName(_ name: String) -> String {
         switch name {
-        case "Fajr": return "FAJ"
-        case "Sunrise": return "SUN"
-        case "Dhuhr": return "DHU"
-        case "Asr": return "ASR"
-        case "Maghrib": return "MAG"
-        case "Isha": return "ISH"
+        case "Fajr": return "Faj"
+        case "Sunrise": return "Sun"
+        case "Dhuhr": return "Dhu"
+        case "Asr": return "Asr"
+        case "Maghrib": return "Mag"
+        case "Isha": return "Ish"
         default: return name.prefix(3).uppercased()
         }
     }
@@ -409,9 +409,19 @@ struct Prayer_Time_Plus_Widget: Widget {
 // MARK: - New Grid Widget Entry View
 struct GridWidgetEntryView: View {
     var entry: Provider.Entry
+    @Environment(\.widgetFamily) var family
     
     var body: some View {
-        MediumGridWidgetView(entry: entry)
+        if #available(iOS 16.0, *) {
+            switch family {
+            case .accessoryRectangular:
+                GridAccessoryRectangularView(entry: entry)
+            default:
+                MediumGridWidgetView(entry: entry)
+            }
+        } else {
+            MediumGridWidgetView(entry: entry)
+        }
     }
 }
 
@@ -482,7 +492,7 @@ struct MediumGridWidgetView: View {
         let isCurrent = WidgetHelpers.isCurrentPrayer(index: index, prayers: entry.prayerTimes, at: entry.date)
         
         HStack(spacing: 6) {
-            Text(WidgetHelpers.getTwoLetterName(item.name))
+            Text(WidgetHelpers.getShortName(item.name))
                 .font(.system(size: 14, weight: .bold))
                 .foregroundColor(isCurrent ? .white : .white.opacity(0.8))
             
@@ -496,6 +506,61 @@ struct MediumGridWidgetView: View {
             RoundedRectangle(cornerRadius: 6)
                 .stroke(isCurrent ? Color.white : Color.clear, lineWidth: 1)
         )
+    }
+}
+
+// MARK: - Lock Screen Grid Layout
+struct GridAccessoryRectangularView: View {
+    var entry: Provider.Entry
+    
+    // 2 Rows x 3 Columns Layout
+    // Row 1: Fajr(0), Sunrise(1), Dhuhr(2)
+    // Row 2: Asr(3), Maghrib(4), Isha(5)
+    
+    var body: some View {
+        VStack(spacing: 2) {
+             // Row 1
+            HStack(spacing: 0) {
+                prayerItemView(index: 0).frame(maxWidth: .infinity)
+                prayerItemView(index: 1).frame(maxWidth: .infinity)
+                prayerItemView(index: 2).frame(maxWidth: .infinity)
+            }
+            
+            // Row 2
+            HStack(spacing: 0) {
+                prayerItemView(index: 3).frame(maxWidth: .infinity)
+                prayerItemView(index: 4).frame(maxWidth: .infinity)
+                prayerItemView(index: 5).frame(maxWidth: .infinity)
+            }
+        }
+    }
+    
+    @ViewBuilder
+    func prayerItemView(index: Int) -> some View {
+        if index < entry.prayerTimes.count {
+            let item = entry.prayerTimes[index]
+            let isCurrent = WidgetHelpers.isCurrentPrayer(index: index, prayers: entry.prayerTimes, at: entry.date)
+            
+            VStack(spacing: 0) {
+                Text(WidgetHelpers.getShortName(item.name))
+                    .font(.system(size: 10, weight: .bold))
+                    .foregroundColor(isCurrent ? .white : .white.opacity(0.7))
+                    .textCase(.uppercase)
+                
+                Text(item.timeText)
+                    .font(.system(size: 12, weight: .bold, design: .monospaced))
+                    .foregroundColor(isCurrent ? .white : .white.opacity(0.9))
+                    .minimumScaleFactor(0.8)
+            }
+            .padding(.vertical, 1)
+            .frame(maxWidth: .infinity)
+            .background(
+                RoundedRectangle(cornerRadius: 4)
+                    .stroke(isCurrent ? Color.white : Color.clear, lineWidth: 1)
+            )
+        } else {
+            Spacer().frame(maxWidth: .infinity)
+        }
     }
 }
 
@@ -514,7 +579,11 @@ struct Prayer_Time_Grid_Widget: Widget {
     }
     
     var supportedFamilies: [WidgetFamily] {
-        return [.systemMedium]
+        if #available(iOS 16.0, *) {
+            return [.systemMedium, .accessoryRectangular]
+        } else {
+            return [.systemMedium]
+        }
     }
 }
 
