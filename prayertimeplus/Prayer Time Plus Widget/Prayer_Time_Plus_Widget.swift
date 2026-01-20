@@ -78,6 +78,132 @@ struct SimpleEntry: TimelineEntry {
     let location: String
 }
 
+// MARK: - Shared Helpers
+struct WidgetHelpers {
+    static func timeToMinutes(_ time: String) -> Int {
+        let parts = time.split(separator: ":")
+        guard parts.count == 2,
+              let h = Int(parts[0]),
+              let m = Int(parts[1]) else { return 0 }
+        return h * 60 + m
+    }
+    
+    static func getNextPrayer(at date: Date, prayers: [WidgetPrayerItem]) -> WidgetPrayerItem? {
+        let calendar = Calendar.current
+        let currentMinutes = calendar.component(.hour, from: date) * 60 + calendar.component(.minute, from: date)
+        
+        if let next = prayers.first(where: { timeToMinutes($0.timeText) > currentMinutes }) {
+            return next
+        }
+        return prayers.first
+    }
+    
+    static func getNextPrayerDate(at date: Date, prayers: [WidgetPrayerItem]) -> Date? {
+        let calendar = Calendar.current
+        let currentMinutes = calendar.component(.hour, from: date) * 60 + calendar.component(.minute, from: date)
+        
+        // Find next prayer (today)
+        if let next = prayers.first(where: { timeToMinutes($0.timeText) > currentMinutes }) {
+            return createDate(from: next.timeText, baseDate: date)
+        }
+        
+        // No more prayers today, find first prayer of tomorrow
+        if let first = prayers.first {
+            if let d = createDate(from: first.timeText, baseDate: date) {
+                return calendar.date(byAdding: .day, value: 1, to: d)
+            }
+        }
+        return nil
+    }
+    
+    static func createDate(from timeText: String, baseDate: Date) -> Date? {
+        let parts = timeText.split(separator: ":")
+        guard parts.count == 2,
+              let h = Int(parts[0]),
+              let m = Int(parts[1]) else { return nil }
+        
+        return Calendar.current.date(bySettingHour: h, minute: m, second: 0, of: baseDate)
+    }
+    
+    static func getShortName(_ name: String) -> String {
+        switch name {
+        case "Fajr": return "FAJ"
+        case "Sunrise": return "SUN"
+        case "Dhuhr": return "DHU"
+        case "Asr": return "ASR"
+        case "Maghrib": return "MAG"
+        case "Isha": return "ISH"
+        default: return name.prefix(3).uppercased()
+        }
+    }
+    
+    static func getTwoLetterName(_ name: String) -> String {
+        switch name {
+        case "Fajr": return "Fa"
+        case "Sunrise": return "Su"
+        case "Dhuhr": return "Dh"
+        case "Asr": return "As"
+        case "Maghrib": return "Ma"
+        case "Isha": return "Is"
+        default: return String(name.prefix(2))
+        }
+    }
+    
+    static func getProgress(at date: Date, prayers: [WidgetPrayerItem]) -> Double {
+        let calendar = Calendar.current
+        let currentMinutes = calendar.component(.hour, from: date) * 60 + calendar.component(.minute, from: date)
+        
+        // Find current prayer index
+        let lastPassedIndex = prayers.lastIndex(where: { timeToMinutes($0.timeText) <= currentMinutes })
+        
+        guard let currentIndex = lastPassedIndex else {
+            // Before Fajr (after midnight), progress towards Fajr from previous Isha (yesterday)
+            // For simplicity, we can show 0 or full progress, or handle wrap around.
+            // Let's rely on the gap between last prayer (Isha) and first (Fajr) if possible,
+            // but for a simple day-based logic, simplest is finding the range between previous and next.
+            
+            // If before Fajr, the "current" period is Isha from yesterday to Fajr today.
+            // Without yesterday's data, we can approximate or just show 0.
+            return 0.0
+        }
+        
+        // If it's the last prayer of the day (Isha), progress towards Fajr tomorrow?
+        if currentIndex == prayers.count - 1 {
+            // From Isha to Fajr (next day)
+            // Complex without next day's Fajr time. Let's show completed or simple invalid for now.
+            return 1.0
+        }
+        
+        let currentPrayerTime = timeToMinutes(prayers[currentIndex].timeText)
+        let nextPrayerTime = timeToMinutes(prayers[currentIndex + 1].timeText)
+        
+        let totalDifference = Double(nextPrayerTime - currentPrayerTime)
+        let passed = Double(currentMinutes - currentPrayerTime)
+        
+        if totalDifference <= 0 { return 0.0 }
+        
+        return min(max(passed / totalDifference, 0.0), 1.0)
+    }
+
+    static func isCurrentPrayer(index: Int, prayers: [WidgetPrayerItem], at date: Date) -> Bool {
+        let calendar = Calendar.current
+        let currentMinutes = calendar.component(.hour, from: date) * 60 + calendar.component(.minute, from: date)
+        
+        let lastPassedIndex = prayers.lastIndex(where: { timeToMinutes($0.timeText) <= currentMinutes })
+        
+        if let passedIndex = lastPassedIndex {
+            return index == passedIndex
+        } else {
+            // No prayer passed today (00:00 - Fajr), so active is Isha (last item)
+            return index == (prayers.count - 1)
+        }
+    }
+    
+    static func isNextIsCurrent(index: Int, prayers: [WidgetPrayerItem], at date: Date) -> Bool {
+        return isCurrentPrayer(index: index + 1, prayers: prayers, at: date)
+    }
+}
+
 // MARK: - Widget View
 struct Prayer_Time_Plus_WidgetEntryView : View {
     var entry: Provider.Entry
@@ -99,6 +225,37 @@ struct Prayer_Time_Plus_WidgetEntryView : View {
     )
 
     var body: some View {
+        Group {
+            if #available(iOS 16.0, *) {
+                switch family {
+                case .systemSmall, .systemMedium:
+                    systemWidgetView
+                case .accessoryInline:
+                    AccessoryInlineView(entry: entry)
+                @unknown default:
+                    systemWidgetView
+                }
+            } else {
+                systemWidgetView
+            }
+        }
+        .widgetBackground(backgroundForFamily)
+    }
+
+    var backgroundForFamily: some View {
+        if #available(iOS 16.0, *) {
+            switch family {
+            case .accessoryInline:
+                return AnyView(Color.clear)
+            default:
+                return AnyView(backgroundGradient)
+            }
+        } else {
+             return AnyView(backgroundGradient)
+        }
+    }
+
+    var systemWidgetView: some View {
         GeometryReader { geometry in
             let totalWidth = geometry.size.width
             
@@ -143,10 +300,10 @@ struct Prayer_Time_Plus_WidgetEntryView : View {
                     // Prayer Times Row - Full Height Filling
                     HStack(spacing: 0) {
                         ForEach(Array(entry.prayerTimes.enumerated()), id: \.element.id) { index, item in
-                            let isCurrent = isCurrentPrayer(index: index, prayers: entry.prayerTimes, at: entry.date)
+                            let isCurrent = WidgetHelpers.isCurrentPrayer(index: index, prayers: entry.prayerTimes, at: entry.date)
                             
                             VStack(spacing: 0) {
-                                Text(getShortName(item.name))
+                                Text(WidgetHelpers.getShortName(item.name))
                                     .font(.system(size: 11, weight: .bold))
                                     .foregroundColor(isCurrent ? .white : inactiveText)
                                     .textCase(.uppercase).minimumScaleFactor(0.5)
@@ -162,7 +319,7 @@ struct Prayer_Time_Plus_WidgetEntryView : View {
                             .overlay(
                                 // Right border separator except for last item
                                 Group {
-                                    if index < 5 && !isCurrent && !isNextIsCurrent(index: index, prayers: entry.prayerTimes, at: entry.date) {
+                                    if index < 5 && !isCurrent && !WidgetHelpers.isNextIsCurrent(index: index, prayers: entry.prayerTimes, at: entry.date) {
                                         Rectangle()
                                             .fill(Color.white.opacity(0.05))
                                             .frame(width: 1)
@@ -182,7 +339,7 @@ struct Prayer_Time_Plus_WidgetEntryView : View {
      
      func nextPrayerView(availableWidth: CGFloat) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            let nextPrayer = getNextPrayer(at: entry.date, prayers: entry.prayerTimes)
+            let nextPrayer = WidgetHelpers.getNextPrayer(at: entry.date, prayers: entry.prayerTimes)
             
             HStack {
                 Text(nextPrayer?.name ?? "Loading")
@@ -210,7 +367,7 @@ struct Prayer_Time_Plus_WidgetEntryView : View {
                 .foregroundColor(.white)
                 .padding(.bottom, 2)
             
-            if let targetDate = getNextPrayerDate(at: entry.date, prayers: entry.prayerTimes) {
+            if let targetDate = WidgetHelpers.getNextPrayerDate(at: entry.date, prayers: entry.prayerTimes) {
                 HStack(spacing: 0) {
                     Text("In ")
                     Text(targetDate, style: .timer)
@@ -249,101 +406,219 @@ struct Prayer_Time_Plus_WidgetEntryView : View {
          }
      }
     
-    // MARK: - Helpers
-    
-    func isNextIsCurrent(index: Int, prayers: [WidgetPrayerItem], at date: Date) -> Bool {
-        return isCurrentPrayer(index: index + 1, prayers: prayers, at: date)
-    }
-    
-    func getShortName(_ name: String) -> String {
-        switch name {
-        case "Fajr": return "FAJ"
-        case "Sunrise": return "SUN"
-        case "Dhuhr": return "DHU"
-        case "Asr": return "ASR"
-        case "Maghrib": return "MAG"
-        case "Isha": return "ISH"
-        default: return name.prefix(3).uppercased()
+   
+    struct AccessoryInlineView: View {
+        var entry: Provider.Entry
+        
+        var body: some View {
+            let nextPrayer = WidgetHelpers.getNextPrayer(at: entry.date, prayers: entry.prayerTimes)
+            let timeText = nextPrayer?.timeText ?? "--:--"
+            let name = nextPrayer?.name ?? "Prayer"
+            
+            Text("\(name) \(timeText)")
         }
-    }
-    
-    func timeToMinutes(_ time: String) -> Int {
-        let parts = time.split(separator: ":")
-        guard parts.count == 2,
-              let h = Int(parts[0]),
-              let m = Int(parts[1]) else { return 0 }
-        return h * 60 + m
-    }
-    
-    func getNextPrayer(at date: Date, prayers: [WidgetPrayerItem]) -> WidgetPrayerItem? {
-        let calendar = Calendar.current
-        let currentMinutes = calendar.component(.hour, from: date) * 60 + calendar.component(.minute, from: date)
-        
-        if let next = prayers.first(where: { timeToMinutes($0.timeText) > currentMinutes }) {
-            return next
-        }
-        return prayers.first
-    }
-    
-    func isCurrentPrayer(index: Int, prayers: [WidgetPrayerItem], at date: Date) -> Bool {
-        let calendar = Calendar.current
-        let currentMinutes = calendar.component(.hour, from: date) * 60 + calendar.component(.minute, from: date)
-        
-        let lastPassedIndex = prayers.lastIndex(where: { timeToMinutes($0.timeText) <= currentMinutes })
-        
-        if let passedIndex = lastPassedIndex {
-            return index == passedIndex
-        } else {
-            // No prayer passed today (00:00 - Fajr), so active is Isha (last item)
-            return index == (prayers.count - 1)
-        }
-    }
-    
-
-    
-    func getNextPrayerDate(at date: Date, prayers: [WidgetPrayerItem]) -> Date? {
-        let calendar = Calendar.current
-        let currentMinutes = calendar.component(.hour, from: date) * 60 + calendar.component(.minute, from: date)
-        
-        // Find next prayer (today)
-        if let next = prayers.first(where: { timeToMinutes($0.timeText) > currentMinutes }) {
-            return createDate(from: next.timeText, baseDate: date)
-        }
-        
-        // No more prayers today, find first prayer of tomorrow
-        // In a real app with accurate dates, we might want to check the *next day's* specific times.
-        // For this widget, reusing today's times for tomorrow is a reasonable fallback if next day data isn't readily passed.
-        if let first = prayers.first {
-            if let d = createDate(from: first.timeText, baseDate: date) {
-                return calendar.date(byAdding: .day, value: 1, to: d)
-            }
-        }
-        return nil
-    }
-    
-    func createDate(from timeText: String, baseDate: Date) -> Date? {
-        let parts = timeText.split(separator: ":")
-        guard parts.count == 2,
-              let h = Int(parts[0]),
-              let m = Int(parts[1]) else { return nil }
-        
-        return Calendar.current.date(bySettingHour: h, minute: m, second: 0, of: baseDate)
     }
 }
 
-// MARK: - Widget Configuration
+// MARK: - Classic Widget Configuration
 struct Prayer_Time_Plus_Widget: Widget {
     let kind: String = "Prayer_Time_Plus_Widget"
 
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: kind, provider: Provider()) { entry in
             Prayer_Time_Plus_WidgetEntryView(entry: entry)
-                .widgetBackground(Prayer_Time_Plus_WidgetEntryView(entry: entry).backgroundGradient)
         }
         .configurationDisplayName("Prayer Times")
         .description("See upcoming prayer times and countdown.")
-        .supportedFamilies([.systemSmall, .systemMedium])
+        .supportedFamilies(supportedFamilies)
         .contentMarginsDisabled()
+    }
+    
+    var supportedFamilies: [WidgetFamily] {
+        if #available(iOS 16.0, *) {
+            return [.systemSmall, .systemMedium, .accessoryInline]
+        } else {
+            return [.systemSmall, .systemMedium]
+        }
+    }
+}
+
+// MARK: - New Grid Widget Entry View
+struct GridWidgetEntryView: View {
+    var entry: Provider.Entry
+    @Environment(\.widgetFamily) var family
+    
+    var body: some View {
+        if #available(iOS 16.0, *) {
+            switch family {
+            case .accessoryInline:
+                GridAccessoryRectangularView(entry: entry)
+            default:
+                MediumGridWidgetView(entry: entry)
+            }
+        } else {
+            MediumGridWidgetView(entry: entry)
+        }
+    }
+}
+
+// MARK: - Home Screen Grid Layout (Medium)
+struct MediumGridWidgetView: View {
+    var entry: Provider.Entry
+    
+    // Grid Columns
+    // Col 1: Fajr(0) & Asr(3)
+    // Col 2: Sunrise(1) & Maghrib(4)
+    // Col 3: Dhuhr(2) & Isha(5)
+    
+    var body: some View {
+        HStack(spacing: 16) {
+            
+            VStack(alignment: .leading, spacing: 6) {
+                // Row 1: Fajr (0) & Asr (3)
+                makeGridRow(idx1: 0, idx2: 3)
+                // Row 2: Sunrise (1) & Maghrib (4)
+                makeGridRow(idx1: 1, idx2: 4)
+                // Row 3: Dhuhr (2) & Isha (5)
+                makeGridRow(idx1: 2, idx2: 5)
+            }
+            .frame(alignment: .leading)
+            
+            VStack(alignment: .trailing, spacing: 4) {
+                let nextPrayer = WidgetHelpers.getNextPrayer(at: entry.date, prayers: entry.prayerTimes)
+                
+                // Next Prayer Name
+                Text(nextPrayer?.name ?? "Prayer")
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundColor(.white)
+                
+                // Next Prayer Time
+                Text(nextPrayer?.timeText ?? "--:--")
+                    .font(.system(size: 26, weight: .bold)) // Large
+                    .foregroundColor(.white)
+                
+                // Location
+                Text(entry.location)
+                    .font(.system(size: 12))
+                    .foregroundColor(.white.opacity(0.6))
+                    .lineLimit(1)
+            }
+            .frame(width: 90)
+            
+            // Right: Info & Progress
+        }
+        .padding(16)
+        .widgetBackground(AnyView(Color(red: 0.05, green: 0.1, blue: 0.15)))
+    }
+    
+    @ViewBuilder
+    func makeGridRow(idx1: Int, idx2: Int) -> some View {
+        HStack(spacing: 12) {
+            if idx1 < entry.prayerTimes.count {
+                prayerItemView(index: idx1)
+            }
+            if idx2 < entry.prayerTimes.count {
+                prayerItemView(index: idx2)
+            }
+        }
+    }
+    
+    @ViewBuilder
+    func prayerItemView(index: Int) -> some View {
+        let item = entry.prayerTimes[index]
+        let isCurrent = WidgetHelpers.isCurrentPrayer(index: index, prayers: entry.prayerTimes, at: entry.date)
+        
+        HStack(spacing: 6) {
+            Text(WidgetHelpers.getTwoLetterName(item.name))
+                .font(.system(size: 14, weight: .bold))
+                .foregroundColor(isCurrent ? .white : .white.opacity(0.8))
+            
+            Text(item.timeText)
+                .font(.system(size: 14, weight: .bold, design: .monospaced))
+                .foregroundColor(isCurrent ? .white : .white.opacity(0.8))
+        }
+        .padding(.vertical, 4)
+        .padding(.horizontal, 6)
+        .background(
+            RoundedRectangle(cornerRadius: 6)
+                .stroke(isCurrent ? Color.white : Color.clear, lineWidth: 1)
+        )
+    }
+}
+
+// MARK: - Lock Screen Grid Layout
+struct GridAccessoryRectangularView: View {
+    var entry: Provider.Entry
+    
+    // 2 Rows x 3 Columns Layout
+    // Row 1: Fajr(0), Sunrise(1), Dhuhr(2)
+    // Row 2: Asr(3), Maghrib(4), Isha(5)
+    
+    var body: some View {
+        VStack(spacing: 2) { // Tight spacing for Lock Screen
+            // Row 1
+            HStack(spacing: 4) {
+                prayerItemView(index: 0)
+                Spacer()
+                prayerItemView(index: 1)
+                Spacer()
+                prayerItemView(index: 2)
+            }
+            
+            // Row 2
+            HStack(spacing: 4) {
+                prayerItemView(index: 3)
+                Spacer()
+                prayerItemView(index: 4)
+                Spacer()
+                prayerItemView(index: 5)
+            }
+        }
+    }
+    
+    @ViewBuilder
+    func prayerItemView(index: Int) -> some View {
+        if index < entry.prayerTimes.count {
+            let item = entry.prayerTimes[index]
+            let isCurrent = WidgetHelpers.isCurrentPrayer(index: index, prayers: entry.prayerTimes, at: entry.date)
+            
+            HStack(spacing: 2) {
+                Text(WidgetHelpers.getTwoLetterName(item.name))
+                    .font(.system(size: 12, weight: .bold)) // Slightly smaller for LS
+                
+                Text(item.timeText)
+                    .font(.system(size: 12, weight: .bold, design: .monospaced))
+            }
+            .foregroundColor(.white)
+            .padding(.horizontal, 3)
+            .padding(.vertical, 1)
+            .background(
+                RoundedRectangle(cornerRadius: 3)
+                    .stroke(isCurrent ? Color.white : Color.clear, lineWidth: 1)
+            )
+        }
+    }
+}
+
+struct Prayer_Time_Grid_Widget: Widget {
+    let kind: String = "Prayer_Time_Grid_Widget"
+
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: kind, provider: Provider()) { entry in
+             GridWidgetEntryView(entry: entry)
+        }
+        .configurationDisplayName("Prayer Grid")
+        .description("Detailed prayer grid with progress ring.")
+        .supportedFamilies(supportedFamilies)
+        .contentMarginsDisabled()
+    }
+    
+    var supportedFamilies: [WidgetFamily] {
+        if #available(iOS 16.0, *) {
+            return [.systemMedium, .accessoryInline]
+        } else {
+            return [.systemMedium]
+        }
     }
 }
 
@@ -363,14 +638,28 @@ extension View {
 // MARK: - Preview
 struct Prayer_Time_Plus_Widget_Previews: PreviewProvider {
     static var previews: some View {
-        Prayer_Time_Plus_WidgetEntryView(entry: SimpleEntry(date: .now, prayerTimes: [
-            WidgetPrayerItem(name: "Fajr", timeText: "04:30"),
-            WidgetPrayerItem(name: "Sunrise", timeText: "06:00"),
-            WidgetPrayerItem(name: "Dhuhr", timeText: "12:00"),
-            WidgetPrayerItem(name: "Asr", timeText: "15:30"),
-            WidgetPrayerItem(name: "Maghrib", timeText: "18:15"),
-            WidgetPrayerItem(name: "Isha", timeText: "19:30")
-        ], hijriDate: "1 Jan 2026", location: "Bandung"))
-        .previewContext(WidgetPreviewContext(family: .systemMedium))
+        Group {
+            Prayer_Time_Plus_WidgetEntryView(entry: SimpleEntry(date: .now, prayerTimes: [
+                WidgetPrayerItem(name: "Fajr", timeText: "04:30"),
+                WidgetPrayerItem(name: "Sunrise", timeText: "06:00"),
+                WidgetPrayerItem(name: "Dhuhr", timeText: "12:00"),
+                WidgetPrayerItem(name: "Asr", timeText: "15:30"),
+                WidgetPrayerItem(name: "Maghrib", timeText: "18:15"),
+                WidgetPrayerItem(name: "Isha", timeText: "19:30")
+            ], hijriDate: "1 Jan 2026", location: "Bandung"))
+            .previewContext(WidgetPreviewContext(family: .systemMedium))
+            .previewDisplayName("Classic Medium")
+            
+            MediumGridWidgetView(entry: SimpleEntry(date: .now, prayerTimes: [
+                WidgetPrayerItem(name: "Fajr", timeText: "04:30"),
+                WidgetPrayerItem(name: "Sunrise", timeText: "06:00"),
+                WidgetPrayerItem(name: "Dhuhr", timeText: "12:00"),
+                WidgetPrayerItem(name: "Asr", timeText: "15:30"),
+                WidgetPrayerItem(name: "Maghrib", timeText: "18:15"),
+                WidgetPrayerItem(name: "Isha", timeText: "19:30")
+            ], hijriDate: "1 Jan 2026", location: "Bandung"))
+            .previewContext(WidgetPreviewContext(family: .systemMedium))
+            .previewDisplayName("Grid Medium")
+        }
     }
 }
