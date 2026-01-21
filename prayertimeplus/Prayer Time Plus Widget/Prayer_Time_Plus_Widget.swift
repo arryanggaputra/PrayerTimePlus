@@ -668,39 +668,92 @@ struct NextPrayerLockScreenView: View {
 
 struct SmallNextPrayerWidgetView: View {
     var entry: Provider.Entry
-    
-    // Colors based on Android XML
-    let accentGreen = Color(red: 111/255, green: 207/255, blue: 151/255) // #6FCF97 for Next Prayer Name
+    // Hardcoded family as .systemSmall since this view is only used there
+    let family: WidgetFamily = .systemSmall
+
+    // Colors matching original widget
+    let accentGreen = Color(red: 111/255, green: 207/255, blue: 151/255) // #6FCF97
+    let activeGreen = Color(red: 3/255, green: 158/255, blue: 140/255) // #039e8c (not used directly here but consistent)
     
     var body: some View {
-         VStack(alignment: .leading, spacing: 4) { // Changed alignment to leading for small widget
-                let nextPrayer = WidgetHelpers.getNextPrayer(at: entry.date, prayers: entry.prayerTimes)
-                
-                // Next Prayer Name
-                Text(nextPrayer?.name ?? "Prayer")
-                    .font(.system(size: 16, weight: .semibold))
-                    .foregroundColor(.white)
-                
-                // Next Prayer Time
-                Text(nextPrayer?.timeText ?? "--:--")
-                    .font(.system(size: 32, weight: .bold)) // Larger for focus
-                    .foregroundColor(.white)
+         GeometryReader { geometry in
+             let totalWidth = geometry.size.width
+             let availableWidth = totalWidth - 32 // Padding horizontal 16*2
              
-                Spacer()
-                
-                // Location
-                HStack(spacing: 4) {
-                    Image(systemName: "location.fill")
-                        .font(.caption2)
-                        .foregroundColor(.white.opacity(0.6))
-                    Text(entry.location)
-                        .font(.system(size: 11))
-                        .foregroundColor(.white.opacity(0.6))
-                        .lineLimit(1)
-                }
-            }
-            .padding()
-            .frame(maxWidth: .infinity, alignment: .leading)
+             VStack(alignment: .leading, spacing: 0) {
+                 // MARK: Next Prayer Info
+                 VStack(alignment: .leading, spacing: 0) {
+                     let nextPrayer = WidgetHelpers.getNextPrayer(at: entry.date, prayers: entry.prayerTimes)
+                     
+                     // Header: Name - Hijri
+                     HStack {
+                         Text(nextPrayer?.name ?? "Loading")
+                             .font(.system(size: 16, weight: .medium))
+                             .foregroundColor(accentGreen)
+                             .padding(.bottom, 2)
+                         
+                         if let hijri = entry.hijriDate {
+                             Text("- \(hijri)")
+                                 .font(.system(size: 16, weight: .medium))
+                                 .foregroundColor(accentGreen)
+                                 .padding(.bottom, 2)
+                                 .lineLimit(1)
+                         }
+                     }
+                     
+                     // Dynamic Font Size Calculation (Same as original)
+                     // Base divisor: 3.5 provides a safe ratio for 5 chars (00:00)
+                     let fontSize = max(26, min(availableWidth / 3.5, 38))
+
+                     // Time
+                     Text(nextPrayer?.timeText ?? "--:--")
+                         .font(.system(size: fontSize, weight: .semibold))
+                         .monospacedDigit()
+                         .foregroundColor(.white)
+                         .padding(.bottom, 2)
+                     
+                     // Countdown Timer
+                     if let targetDate = WidgetHelpers.getNextPrayerDate(at: entry.date, prayers: entry.prayerTimes) {
+                         HStack(spacing: 0) {
+                             Text("In ")
+                             Text(targetDate, style: .timer)
+                                 .multilineTextAlignment(.leading)
+                         }
+                         .font(.system(size: 11, weight: .medium))
+                         .foregroundColor(.white.opacity(0.95))
+                         .lineLimit(1)
+                         .minimumScaleFactor(0.8)
+                         .monospacedDigit()
+                     } else {
+                        // Fallback/Loading
+                         Text("Loading...")
+                             .font(.system(size: 12))
+                             .foregroundColor(.white)
+                     }
+                 }
+                 
+                 Spacer()
+                 
+                 // MARK: Location
+                 VStack(alignment: .leading, spacing: 6) {
+                     HStack(spacing: 4) {
+                         Image(systemName: "location.fill")
+                             .resizable()
+                             .frame(width: 10, height: 10)
+                             .foregroundColor(Color(white: 0.8))
+                         
+                         Text(entry.location)
+                             .font(.system(size: 11, weight: .medium))
+                             .foregroundColor(Color(white: 0.9))
+                             .lineLimit(1)
+                     }
+                 }
+             }
+             .frame(maxWidth: .infinity, alignment: .leading)
+             .padding(.horizontal, 16)
+             .padding(.top, 14)
+             .padding(.bottom, 14)
+         }
     }
 }
 
