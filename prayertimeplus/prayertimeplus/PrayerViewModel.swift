@@ -10,6 +10,9 @@ class PrayerViewModel: ObservableObject {
     private let locationManager = LocationManager()
     private var cancellables = Set<AnyCancellable>()
     
+    // Prayer Tracking
+    let prayerLogManager = PrayerLogManager()
+    
     // State
     @Published var prayers: [PrayerItem] = []
     @Published var isLoading = false
@@ -22,6 +25,11 @@ class PrayerViewModel: ObservableObject {
 
     @Published var calculationMethodName: String = ""
     @Published var timeZone: TimeZone = .current
+    
+    // Prayer Completion State
+    @Published var prayerCompletions: [String: Bool] = [:]
+    @Published var isPrayerTrackerEnabled: Bool = false
+    @Published var showCoachMark: Bool = false
     
     var isLocationDenied: Bool {
         // Only consider it denied if we WANT to use GPS but can't
@@ -36,6 +44,10 @@ class PrayerViewModel: ObservableObject {
     init() {
         setupTimer()
         setupLocation()
+        isPrayerTrackerEnabled = PrayerPreferences.isPrayerTrackerEnabled()
+        if isPrayerTrackerEnabled {
+            loadCompletionsForToday()
+        }
         NotificationManager.shared.requestAuthorization()
     }
     
@@ -43,7 +55,15 @@ class PrayerViewModel: ObservableObject {
         timer = Timer.publish(every: 1.0, on: .main, in: .common)
             .autoconnect()
             .sink { [weak self] _ in
-                self?.timeNow = Date()
+                guard let self = self else { return }
+                let oldDate = Calendar.current.startOfDay(for: self.timeNow)
+                self.timeNow = Date()
+                let newDate = Calendar.current.startOfDay(for: self.timeNow)
+                
+                // Reload completions if day changed
+                if oldDate != newDate {
+                    self.loadCompletionsForToday()
+                }
             }
     }
     
@@ -263,5 +283,133 @@ class PrayerViewModel: ObservableObject {
             
         locationManager.requestPermission()
         locationManager.startUpdating()
+    }
+    
+    // MARK: - Prayer Tracking
+    
+    /// Load prayer completions for today
+    func loadCompletionsForToday() {
+        let today = Date()
+        prayerCompletions = prayerLogManager.getCompletions(date: today)
+    }
+    
+    /// Toggle prayer completion with haptic feedback
+    func togglePrayerCompletion(prayer: PrayerItem) {
+        let today = Date()
+        
+        // Check if prayer can be toggled
+        guard canTogglePrayer(prayer: prayer, timeNow: today) else {
+            // Error haptic for future prayers
+            let generator = UINotificationFeedbackGenerator()
+            generator.notificationOccurred(.error)
+            
+            // TODO: Show toast "Time not yet reached"
+            print("Cannot toggle future prayer: \(prayer.name)")
+            return
+        }
+        
+        // Success haptic
+        let generator = UIImpactFeedbackGenerator(style: .light)
+        generator.impactOccurred()
+        
+        // Toggle in storage
+        prayerLogManager.toggleCompletion(prayer: prayer.name, date: today)
+        
+        // Update local state for instant UI update
+        let isCompleted = prayerLogManager.isCompleted(prayer: prayer.name, date: today)
+        prayerCompletions[prayer.name] = isCompleted
+    }
+    
+    /// Check if a prayer can be toggled
+    func canTogglePrayer(prayer: PrayerItem, timeNow: Date) -> Bool {
+        return PrayerAvailabilityHelper.canTogglePrayer(
+            prayerName: prayer.name,
+            prayerTime: prayer.timeText,
+            currentTime: timeNow
+        )
+    }
+    
+    /// Toggle Prayer Tracker feature on/off
+    func togglePrayerTracker(enabled: Bool) {
+        isPrayerTrackerEnabled = enabled
+        PrayerPreferences.savePrayerTrackerEnabled(enabled)
+        
+        if enabled {
+            loadCompletionsForToday()
+            
+            // Show coach mark if first time enabling
+            if !PrayerPreferences.isCoachMarkShown() {
+                showCoachMark = true
+            }
+        } else {
+            showCoachMark = false
+        }
+    }
+    
+    /// Dismiss coach mark
+    func dismissCoachMark() {
+        showCoachMark = false
+        PrayerPreferences.saveCoachMarkShown(true)
+    }
+    
+    /// Get daily completion count
+    func getDailyCompletionCount() -> Int {
+        return prayerLogManager.getCompletionCount(date: Date())
+    }
+    
+    // MARK: - Streak & Statistics
+    
+    /// Get current streak (consecutive days with 5/5 prayers)
+    func getCurrentStreak() -> Int {
+        var streak = 0
+        var currentDate = Date()
+        
+        while true {
+            let count = prayerLogManager.getCompletionCount(date: currentDate)
+            if count == 5 { // All 5 prayers completed
+                streak += 1
+                guard let previousDay = Calendar.current.date(byAdding: .day, value: -1, to: currentDate) else {
+                    break
+                }
+                currentDate = previousDay
+            } else {
+                break
+            }
+        }
+        
+        return streak
+    }
+    
+    /// Get best streak ever
+    func getBestStreak() -> Int {
+        // This would require storing historical data
+        // For now, return current streak as best
+        // TODO: Implement proper best streak tracking in preferences
+        return getCurrentStreak()
+    }
+    
+    /// Get total number of prayers completed (last 30 days)
+    func getTotalCompletions() -> Int {
+        var total = 0
+        for dayOffset in 0..<30 {
+            if let date = Calendar.current.date(byAdding: .day, value: -dayOffset, to: Date()) {
+                total += prayerLogManager.getCompletionCount(date: date)
+            }
+        }
+        return total
+    }
+    
+    /// Get number of perfect days (5/5 prayers) in last 30 days
+    func getPerfectDays() -> Int {
+        var perfectDays = 0
+        for dayOffset in 0..<30 {
+            if let date = Calendar.current.date(byAdding: .day, value: -dayOffset, to: Date()) {
+                let count = prayerLogManager.getCompletionCount(date: date)
+                if count == 5 {
+                    perfectDays += 1
+                }
+            }
+        }
+        return perfectDays
     }
 }

@@ -26,11 +26,20 @@ struct ContentView: View {
                         }
                         .tag(1)
                     
+                    // Tracker Tab (only when Prayer Tracker is enabled)
+                    if viewModel.isPrayerTrackerEnabled {
+                        TrackerScreen(viewModel: viewModel)
+                            .tabItem {
+                                Label("Tracker", systemImage: "chart.bar.fill")
+                            }
+                            .tag(2)
+                    }
+                    
                     SettingsScreen(viewModel: viewModel)
                         .tabItem {
                             Label("Settings", systemImage: "gearshape")
                         }
-                        .tag(2)
+                        .tag(viewModel.isPrayerTrackerEnabled ? 3 : 2)
                 }
                 .accentColor(.greenPrimary)
             }

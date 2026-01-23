@@ -141,4 +141,23 @@ class PrayerPreferences {
     static func getJuristicMethod() -> String {
         return sharedDefaults.string(forKey: "juristic_method") ?? "STANDARD"
     }
+    
+    // MARK: - Prayer Tracker
+    static func savePrayerTrackerEnabled(_ enabled: Bool) {
+        sharedDefaults.set(enabled, forKey: "prayer_tracker_enabled")
+        reloadWidgets()
+    }
+    
+    static func isPrayerTrackerEnabled() -> Bool {
+        // Default to false (OFF) for existing users
+        return sharedDefaults.bool(forKey: "prayer_tracker_enabled")
+    }
+    
+    static func saveCoachMarkShown(_ shown: Bool) {
+        sharedDefaults.set(shown, forKey: "prayer_tracker_coach_mark_shown")
+    }
+    
+    static func isCoachMarkShown() -> Bool {
+        return sharedDefaults.bool(forKey: "prayer_tracker_coach_mark_shown")
+    }
 }

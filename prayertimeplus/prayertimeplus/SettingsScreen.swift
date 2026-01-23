@@ -66,6 +66,9 @@ struct SettingsScreen: View {
                                     subtitle: "Adjust prayer times"
                                 )
                             }
+                            
+                            // Prayer Tracker Toggle
+                            PrayerTrackerToggleRow(viewModel: viewModel)
                         }
                         .padding(20)
                         .padding(.top, 10)
@@ -108,6 +111,46 @@ struct SettingsMenuRow: View {
             Image(systemName: "chevron.right")
                 .font(.system(size: 14, weight: .semibold))
                 .foregroundColor(.gray)
+        }
+        .padding(16)
+        .background(Color.white)
+        .cornerRadius(16)
+        .shadow(color: Color.black.opacity(0.05), radius: 10, x: 0, y: 2)
+    }
+}
+
+// MARK: - Prayer Tracker Toggle Row
+struct PrayerTrackerToggleRow: View {
+    @ObservedObject var viewModel: PrayerViewModel
+    
+    var body: some View {
+        HStack(spacing: 16) {
+            Image(systemName: "checkmark.circle.fill")
+                .font(.system(size: 20))
+                .foregroundColor(.greenPrimary)
+                .frame(width: 32, height: 32)
+            
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Prayer Tracker")
+                    .font(.system(size: 16, weight: .medium))
+                    .foregroundColor(.primary)
+                
+                Text("Enable daily prayer logging and progress tracking")
+                    .font(.caption)
+                    .foregroundColor(.gray)
+                    .lineLimit(2)
+            }
+            
+            Spacer()
+            
+            Toggle("", isOn: Binding(
+                get: { viewModel.isPrayerTrackerEnabled },
+                set: { newValue in
+                    viewModel.togglePrayerTracker(enabled: newValue)
+                }
+            ))
+            .labelsHidden()
+            .tint(.greenPrimary)
         }
         .padding(16)
         .background(Color.white)

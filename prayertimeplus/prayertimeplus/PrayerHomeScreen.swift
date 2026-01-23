@@ -28,6 +28,18 @@ struct PrayerHomeScreen: View {
                 Spacer()
             }
             .edgesIgnoringSafeArea(.top)
+            
+            // Coach Mark Overlay
+            if viewModel.showCoachMark {
+                CoachMarkOverlay(
+                    message: "Tap the circle to mark prayers as completed!",
+                    onDismiss: {
+                        withAnimation {
+                            viewModel.dismissCoachMark()
+                        }
+                    }
+                )
+            }
         }
     }
 }
@@ -235,6 +247,11 @@ struct PrayerListView: View {
             } else {
                 ScrollView {
                     VStack(spacing: 8) {
+                        // Daily Progress Indicator (only when tracker enabled)
+                        if viewModel.isPrayerTrackerEnabled {
+                            DailyProgressIndicator(viewModel: viewModel)
+                        }
+                        
                         // Calculation Method Hint - NavigationLink
                         NavigationLink(destination: CalculationMethodSettingsView(viewModel: viewModel)) {
                             HStack {
@@ -266,9 +283,18 @@ struct PrayerListView: View {
 
                         let currentIdx = currentPrayerIndex
                         ForEach(Array(prayers.enumerated()), id: \.element.id) { index, prayer in
+                            let isCompleted = viewModel.prayerCompletions[prayer.name] ?? false
+                            let canToggle = viewModel.canTogglePrayer(prayer: prayer, timeNow: timeNow)
+                            
                             PrayerRow(
-                                prayer: prayer, 
-                                isCurrent: currentIdx == index
+                                prayer: prayer,
+                                isCurrent: currentIdx == index,
+                                isCompleted: isCompleted,
+                                canToggle: canToggle,
+                                showCheckbox: viewModel.isPrayerTrackerEnabled,
+                                onTap: {
+                                    viewModel.togglePrayerCompletion(prayer: prayer)
+                                }
                             )
                         }
                     }
@@ -282,9 +308,52 @@ struct PrayerListView: View {
     }
 }
 
+// MARK: - Daily Progress Indicator
+struct DailyProgressIndicator: View {
+    @ObservedObject var viewModel: PrayerViewModel
+    
+    var completionCount: Int {
+        viewModel.getDailyCompletionCount()
+    }
+    
+    var totalPrayers: Int {
+        // Count all prayers except Sunrise
+        viewModel.prayers.filter { $0.name.lowercased() != "sunrise" }.count
+    }
+    
+    var body: some View {
+        HStack {
+            Image(systemName: "chart.bar.fill")
+                .foregroundColor(.greenPrimary)
+            
+            Text("Daily Progress")
+                .font(.caption)
+                .fontWeight(.medium)
+                .foregroundColor(.gray)
+            
+            Spacer()
+            
+            Text("\(completionCount)/\(totalPrayers)")
+                .font(.caption)
+                .fontWeight(.bold)
+                .foregroundColor(.greenPrimary)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 4)
+                .background(Color.greenPrimary.opacity(0.1))
+                .cornerRadius(8)
+        }
+        .padding(.horizontal)
+        .padding(.vertical, 8)
+    }
+}
+
 struct PrayerRow: View {
     let prayer: PrayerItem
     let isCurrent: Bool
+    let isCompleted: Bool
+    let canToggle: Bool
+    let showCheckbox: Bool
+    let onTap: () -> Void
     
     func getIconName(_ name: String) -> String {
         switch name.lowercased() {
@@ -297,10 +366,40 @@ struct PrayerRow: View {
         default: return "clock.fill"
         }
     }
+    
+    var checkboxIcon: String {
+        if isCompleted {
+            return "checkmark.circle.fill"
+        } else {
+            return "circle"
+        }
+    }
+    
+    var checkboxColor: Color {
+        if isCompleted {
+            return .greenPrimary
+        } else if canToggle {
+            return .gray.opacity(0.5)
+        } else {
+            return .gray.opacity(0.3)
+        }
+    }
 
     var body: some View {
         HStack {
-            HStack {
+            HStack(spacing: 12) {
+                // Checkbox (only for non-Sunrise prayers AND when tracker is enabled)
+                if showCheckbox && prayer.name.lowercased() != "sunrise" {
+                    Button(action: onTap) {
+                        Image(systemName: checkboxIcon)
+                            .font(.system(size: 22))
+                            .foregroundColor(checkboxColor)
+                    }
+                    .disabled(!canToggle)
+                    .buttonStyle(PlainButtonStyle())
+                }
+                
+                // Prayer icon
                 Image(systemName: getIconName(prayer.name))
                     .foregroundColor(isCurrent ? .white.opacity(0.9) : .gray)
                 
@@ -341,5 +440,6 @@ struct PrayerRow: View {
         )
         .cornerRadius(12)
         .shadow(color: Color.black.opacity(0.05), radius: 2, x: 0, y: 1)
+        .opacity(showCheckbox && isCompleted && prayer.name.lowercased() != "sunrise" ? 0.5 : 1.0)
     }
 }
