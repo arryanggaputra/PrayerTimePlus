@@ -2,7 +2,6 @@ import SwiftUI
 
 struct PrayerHomeScreen: View {
     @ObservedObject var viewModel: PrayerViewModel
-    var onLocationTap: () -> Void
     
     var body: some View {
         ZStack {
@@ -12,19 +11,18 @@ struct PrayerHomeScreen: View {
                 // Header Area
                 HeaderView(
                     viewModel: viewModel,
-                    timeNow: viewModel.timeNow,
-                    onLocationTap: onLocationTap
+                    timeNow: viewModel.timeNow
                 )
                 
                 // List Area
                 PrayerListView(
+                    viewModel: viewModel,
                     prayers: viewModel.prayers,
                     calculationMethod: viewModel.calculationMethodName,
                     isLoading: viewModel.isLoading,
                     errorMessage: viewModel.errorMessage,
                     timeNow: viewModel.timeNow,
-                    onRetry: { viewModel.retry() },
-                    onSettingsTap: onLocationTap // Reusing the settings navigation logic
+                    onRetry: { viewModel.retry() }
                 )
                 
                 Spacer()
@@ -37,7 +35,6 @@ struct PrayerHomeScreen: View {
 struct HeaderView: View {
     @ObservedObject var viewModel: PrayerViewModel
     let timeNow: Date
-    var onLocationTap: () -> Void
     
     private var dateFormatter: DateFormatter {
         let f = DateFormatter()
@@ -77,10 +74,8 @@ struct HeaderView: View {
                     
                     Spacer()
                     
-                    // Location Button
-                    Button(action: {
-                        onLocationTap()
-                    }) {
+                    // Location NavigationLink
+                    NavigationLink(destination: LocationSettingsView(viewModel: viewModel)) {
                         HStack(spacing: 4) {
                             Image(systemName: "location.fill")
                                 .resizable()
@@ -182,13 +177,13 @@ struct HeaderView: View {
 }
 
 struct PrayerListView: View {
+    @ObservedObject var viewModel: PrayerViewModel
     let prayers: [PrayerItem]
     let calculationMethod: String
     let isLoading: Bool
     let errorMessage: String?
     let timeNow: Date
     let onRetry: () -> Void
-    let onSettingsTap: () -> Void
     
     // Logic to find current prayer index
     var currentPrayerIndex: Int? {
@@ -240,10 +235,8 @@ struct PrayerListView: View {
             } else {
                 ScrollView {
                     VStack(spacing: 8) {
-                        // Calculation Method Hint
-                        Button(action: {
-                            onSettingsTap()
-                        }) {
+                        // Calculation Method Hint - NavigationLink
+                        NavigationLink(destination: CalculationMethodSettingsView(viewModel: viewModel)) {
                             HStack {
                                 Image(systemName: "info.circle.fill")
                                     .foregroundColor(.gray)

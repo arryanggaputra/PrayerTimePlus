@@ -10,13 +10,15 @@ struct ContentView: View {
                 LocationDeniedView(viewModel: viewModel)
             } else {
                 TabView(selection: $selectedTab) {
-                    PrayerHomeScreen(viewModel: viewModel, onLocationTap: {
-                        selectedTab = 2 // Switch to Settings
-                    })
-                        .tabItem {
-                            Label("Prayer Times", systemImage: "clock")
-                        }
-                        .tag(0)
+                    NavigationView {
+                        PrayerHomeScreen(viewModel: viewModel)
+                            .navigationBarHidden(true)
+                    }
+                    .navigationViewStyle(StackNavigationViewStyle())
+                    .tabItem {
+                        Label("Prayer Times", systemImage: "clock")
+                    }
+                    .tag(0)
                     
                     QiblaScreen(viewModel: viewModel)
                         .tabItem {

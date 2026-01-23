@@ -60,7 +60,7 @@ struct QiblaScreen: View {
                 .rotationEffect(.degrees(qiblaDirection)) // Relative to North (which is at 0 in the rotated container)
             }
             .rotationEffect(.degrees(-compass.heading)) // Rotate entire compass so North matches actual North
-            .animation(.easeInOut(duration: 0.2), value: compass.heading)
+            .animation(.linear(duration: 0.1), value: compass.heading) // Faster, linear animation for smoothed data
             
             
             Text("Qibla: \(Int(qiblaDirection))°")
