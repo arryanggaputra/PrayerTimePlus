@@ -202,8 +202,7 @@ struct CalculationMethodPage: View {
     var onBack: () -> Void
     var onFinish: () -> Void
     
-    // Usage all cases from the shared enum
-    let methods = CalculationMethod.allCases
+
     
     var body: some View {
         VStack(spacing: 0) {
@@ -226,31 +225,17 @@ struct CalculationMethodPage: View {
                 .foregroundColor(.gray)
                 .padding(.bottom, 20)
             
-            List {
-                ForEach(methods, id: \.self) { method in
-                    Button(action: {
-                        selectedMethod = method.rawValue
-                        PrayerPreferences.saveCalculationMethod(method.rawValue)
-                    }) {
-                        HStack {
-                            VStack(alignment: .leading) {
-                                Text(method.rawValue)
-                                    .font(.body)
-                                    .foregroundColor(.primary)
-                                Text(method.displayName)
-                                    .font(.caption)
-                                    .foregroundColor(.gray)
-                            }
-                            Spacer()
-                            if selectedMethod == method.rawValue {
-                                Image(systemName: "checkmark")
-                                    .foregroundColor(.greenPrimary)
-                            }
-                        }
+            // Reusable List Component
+            ScrollView {
+                CalculationMethodList(
+                    selectedMethod: $selectedMethod,
+                    onMethodSelected: { method in
+                        selectedMethod = method
+                        PrayerPreferences.saveCalculationMethod(method)
                     }
-                }
+                )
+                .padding()
             }
-            .listStyle(.plain)
             
             Button(action: onFinish) {
                 Text("Complete Setup")
