@@ -243,7 +243,57 @@ class PrayerViewModel(application: Application) : AndroidViewModel(application) 
     }
 
 
+    private fun fetchHijriDate() {
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val dateFormat = java.text.SimpleDateFormat("dd-MM-yyyy", Locale.getDefault())
+                val todayStr = dateFormat.format(Date())
+                val urlString = "https://api.aladhan.com/v1/gToH/$todayStr"
+                
+                val url = URL(urlString)
+                val connection = url.openConnection() as HttpURLConnection
+                connection.requestMethod = "GET"
+                connection.connectTimeout = 10000
+                connection.readTimeout = 10000
+                
+                if (connection.responseCode == 200) {
+                    val stream = connection.inputStream
+                    val reader = java.io.BufferedReader(java.io.InputStreamReader(stream))
+                    val response = StringBuilder()
+                    var line: String?
+                    while (reader.readLine().also { line = it } != null) {
+                        response.append(line)
+                    }
+                    reader.close()
+                    
+                    val json = JSONObject(response.toString())
+                    val data = json.optJSONObject("data")
+                    val hijri = data?.optJSONObject("hijri")
+                    
+                    // Format: "14 Ramadan 1445" - We need to manually construct or rely on API "date" field
+                    // iOS uses `result.data?.hijri?.formatted`? No, struct definition not visible but let's check JSON
+                    // Aladhan API returns formatted string often under `date` or we build it.
+                    // Let's assume we want "Day Month Year"
+                    
+                    val day = hijri?.optString("day") ?: ""
+                    val month = hijri?.optJSONObject("month")?.optString("en") ?: ""
+                    val year = hijri?.optString("year") ?: ""
+                    
+                    if (day.isNotEmpty() && month.isNotEmpty() && year.isNotEmpty()) {
+                        _hijriDate.value = "$day $month $year"
+                    }
+                }
+                connection.disconnect()
+            } catch (e: Exception) {
+                Log.e("PrayerViewModel", "Error fetching Hijri date: ${e.message}")
+            }
+        }
+    }
+    
     private fun calculatePrayers(latitude: Double, longitude: Double) {
+        // Fetch Hijri date in parallel
+        fetchHijriDate()
+
         viewModelScope.launch {
             _isLoading.value = true
             _errorMessage.value = null

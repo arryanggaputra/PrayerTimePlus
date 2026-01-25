@@ -67,56 +67,56 @@ fun MainScreen(
         }
     }
 
+    var navigationEvent by remember { mutableStateOf<String?>(null) }
+
     if (isLocationDenied) {
         LocationDeniedScreen(modifier = modifier)
     } else {
         Scaffold(
             modifier = modifier,
-        bottomBar = {
-            val colors = MaterialTheme.colorScheme
-            NavigationBar(
-                containerColor = Color.White,
-                tonalElevation = 8.dp
-            ) {
-                AppScreen.entries.forEach { screen ->
-                    val isSelected = selectedTab == screen
-                    NavigationBarItem(
-                        icon = {
-                            Icon(
-                                imageVector = screen.icon,
-                                contentDescription = screen.title
+            bottomBar = {
+                val colors = MaterialTheme.colorScheme
+                NavigationBar(
+                    containerColor = Color.White,
+                    tonalElevation = 8.dp
+                ) {
+                    AppScreen.entries.forEach { screen ->
+                        val isSelected = selectedTab == screen
+                        NavigationBarItem(
+                            icon = {
+                                Icon(
+                                    imageVector = screen.icon,
+                                    contentDescription = screen.title
+                                )
+                            },
+                            label = {
+                                Text(
+                                    text = screen.title,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = if (isSelected) androidx.compose.ui.text.font.FontWeight.Bold else androidx.compose.ui.text.font.FontWeight.Normal
+                                )
+                            },
+                            selected = isSelected,
+                            onClick = {
+                                selectedTab = screen
+                                if (screen == AppScreen.PRAYER_TIMES) {
+                                    onRetry()
+                                }
+                            },
+                            colors = NavigationBarItemDefaults.colors(
+                                selectedIconColor = colors.primary,
+                                selectedTextColor = colors.primary,
+                                indicatorColor = colors.primary.copy(alpha = 0.1f),
+                                unselectedIconColor = Color.Gray,
+                                unselectedTextColor = Color.Gray
                             )
-                        },
-                        label = {
-                            Text(
-                                text = screen.title,
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = if (isSelected) androidx.compose.ui.text.font.FontWeight.Bold else androidx.compose.ui.text.font.FontWeight.Normal
-                            )
-                        },
-                        selected = isSelected,
-                        onClick = {
-                            selectedTab = screen
-                            if (screen == AppScreen.PRAYER_TIMES) {
-                                onRetry()
-                            }
-                        },
-                        colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = colors.primary,
-                            selectedTextColor = colors.primary,
-                            indicatorColor = colors.primary.copy(alpha = 0.1f),
-                            unselectedIconColor = Color.Gray,
-                            unselectedTextColor = Color.Gray
                         )
-                    )
+                    }
                 }
             }
-        }
         ) { paddingValues ->
             when (selectedTab) {
                 AppScreen.PRAYER_TIMES -> {
-                    // PrayerHomeScreen extends behind status bar with gradient
-                    // Only apply bottom padding for navigation bar
                     PrayerHomeScreen(
                         modifier = Modifier
                             .fillMaxSize()
@@ -127,13 +127,18 @@ fun MainScreen(
                         errorMessage = errorMessage,
                         onRetry = onRetry,
                         hijriDate = hijriDate,
-                        onLocationClick = onLocationClick,
+                        onLocationClick = { 
+                            selectedTab = AppScreen.SETTINGS
+                            navigationEvent = "location_settings"
+                        },
+                        onCalculationMethodClick = {
+                            selectedTab = AppScreen.SETTINGS
+                            navigationEvent = "calculation_method_settings"
+                        },
                         calculationMethodName = calculationMethodName
                     )
                 }
                 AppScreen.QIBLA -> {
-                    // QiblaScreen has light background that extends behind status bar
-                    // Only apply bottom padding for navigation bar
                     QiblaScreen(
                         modifier = Modifier
                             .fillMaxSize()
@@ -148,7 +153,9 @@ fun MainScreen(
                         modifier = Modifier
                             .fillMaxSize()
                             .padding(bottom = paddingValues.calculateBottomPadding()),
-                        onLocationChanged = onLocationChanged
+                        onLocationChanged = onLocationChanged,
+                        startDestination = navigationEvent ?: "settings_menu",
+                        onNavigationHandled = { navigationEvent = null }
                      )
                 }
             }

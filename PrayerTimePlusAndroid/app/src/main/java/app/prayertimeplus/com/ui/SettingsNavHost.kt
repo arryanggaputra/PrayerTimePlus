@@ -1,6 +1,7 @@
 package app.prayertimeplus.com.ui
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -9,9 +10,25 @@ import androidx.navigation.compose.rememberNavController
 @Composable
 fun SettingsNavHost(
     modifier: Modifier = Modifier,
-    onLocationChanged: () -> Unit = {}
+    onLocationChanged: () -> Unit = {},
+    startDestination: String = "settings_menu",
+    onNavigationHandled: () -> Unit = {}
 ) {
     val navController = rememberNavController()
+
+    // Handle deep link navigation when startDestination changes
+    LaunchedEffect(startDestination) {
+        if (startDestination != "settings_menu") {
+            navController.navigate(startDestination) {
+                // Ensure we don't build up a huge stack if user keeps clicking
+                // pops up to settings_menu to avoid duplicates
+                popUpTo("settings_menu") { saveState = true }
+                launchSingleTop = true
+                restoreState = true
+            }
+            onNavigationHandled()
+        }
+    }
 
     NavHost(
         navController = navController,
