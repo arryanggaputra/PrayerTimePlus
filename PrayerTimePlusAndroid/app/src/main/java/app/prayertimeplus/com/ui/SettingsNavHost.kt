@@ -8,7 +8,8 @@ import androidx.navigation.compose.rememberNavController
 
 @Composable
 fun SettingsNavHost(
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onLocationChanged: () -> Unit = {}
 ) {
     val navController = rememberNavController()
 
@@ -28,7 +29,10 @@ fun SettingsNavHost(
 
         composable("location_settings") {
             LocationSettingsView(
-                onBack = { navController.popBackStack() },
+                onBack = { 
+                    onLocationChanged() // Refresh data when leaving settings
+                    navController.popBackStack() 
+                },
                 onManualLocationClick = { navController.navigate("manual_location_search") }
             )
         }
@@ -36,7 +40,10 @@ fun SettingsNavHost(
         composable("manual_location_search") {
             ManualLocationSearchView(
                 onBack = { navController.popBackStack() },
-                onLocationSelected = { navController.popBackStack() }
+                onLocationSelected = { 
+                    onLocationChanged() // Refresh data immediately after selection
+                    navController.popBackStack() 
+                }
             )
         }
 

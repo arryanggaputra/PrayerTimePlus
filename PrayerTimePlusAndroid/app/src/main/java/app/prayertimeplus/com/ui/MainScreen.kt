@@ -50,7 +50,8 @@ fun MainScreen(
     latitude: Double = 0.0,
     longitude: Double = 0.0,
     isLocationDenied: Boolean = false,
-    calculationMethodName: String = ""
+    calculationMethodName: String = "",
+    onLocationChanged: () -> Unit = {}
 ) {
     var selectedTab by remember { mutableStateOf(AppScreen.PRAYER_TIMES) }
     val view = LocalView.current
@@ -146,7 +147,8 @@ fun MainScreen(
                      SettingsNavHost(
                         modifier = Modifier
                             .fillMaxSize()
-                            .padding(bottom = paddingValues.calculateBottomPadding())
+                            .padding(bottom = paddingValues.calculateBottomPadding()),
+                        onLocationChanged = onLocationChanged
                      )
                 }
             }

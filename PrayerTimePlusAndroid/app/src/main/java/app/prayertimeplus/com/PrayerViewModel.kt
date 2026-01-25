@@ -159,6 +159,25 @@ class PrayerViewModel(application: Application) : AndroidViewModel(application) 
         fetchPrayersByCity("Jakarta", "Indonesia")
     }
 
+    // Called when returning from Settings to ensure ViewModel has latest data
+    fun refreshLocationData() {
+        Log.i("PrayerViewModel", "Refetching location data from preferences...")
+        val savedCity = PrayerPreferences.getCity(getApplication())
+        val savedCountry = PrayerPreferences.getCountry(getApplication())
+        val lat = PrayerPreferences.getLatitude(getApplication())
+        val lon = PrayerPreferences.getLongitude(getApplication())
+        val useGps = PrayerPreferences.useGps(getApplication())
+
+        _locationText.value = "$savedCity, $savedCountry"
+        _latitude.value = lat
+        _longitude.value = lon
+        
+        Log.i("PrayerViewModel", "Refreshed data: City=$savedCity, GPS=$useGps, Lat=$lat")
+        
+        // Re-fetch prayers with updated location
+        fetchPrayersByCoordinates(lat, lon)
+    }
+
     fun fetchCurrentLocation() {
         // CRITICAL FIX: If GPS is disabled in preferences, DO NOT fetch GPS location!
         // This prevents overwriting the manual location with "Default Jakarta" when GPS permission is missing.

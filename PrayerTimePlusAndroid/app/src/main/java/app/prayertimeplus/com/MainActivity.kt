@@ -170,7 +170,11 @@ class MainActivity : ComponentActivity() {
                             vm.fetchCurrentLocation()
                         },
                         isLocationDenied = isLocationDenied,
-                        calculationMethodName = calculationMethodState.value
+                        calculationMethodName = calculationMethodState.value,
+                        onLocationChanged = {
+                            Log.d("MainActivity", "Location changed callback received - refreshing data")
+                            vm.refreshLocationData()
+                        }
                     )
                 }
             }
