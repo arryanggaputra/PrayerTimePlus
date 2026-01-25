@@ -407,17 +407,22 @@ fun CalculationMethodHint(
                 text = "Calculation Method",
                 fontSize = 12.sp,
                 color = Color.Gray,
+                maxLines = 1 // Ensure label doesn't wrap weirdly
             )
-            Spacer(modifier = Modifier.weight(1f))
+            // Weight ensures this text takes available space but respects the icon at the end
             Text(
                 text = methodName,
                 fontSize = 12.sp,
                 lineHeight = 12.sp,
                 fontWeight = FontWeight.Medium,
                 color = MaterialTheme.colorScheme.primary,
-                textAlign = TextAlign.End
+                textAlign = TextAlign.End,
+                maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(horizontal = 4.dp)
             )
-            Spacer(modifier = Modifier.width(4.dp))
             Icon(
                 imageVector = Icons.Default.ChevronRight,
                 contentDescription = "Select",
