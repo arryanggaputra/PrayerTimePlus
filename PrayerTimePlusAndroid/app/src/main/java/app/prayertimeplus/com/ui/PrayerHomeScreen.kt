@@ -357,6 +357,7 @@ fun PrayerHomeScreen(
                     Text(
                         text = "For precise prayer times, please select the calculation method that matches your local standard.",
                         fontSize = 11.sp,
+                        lineHeight = 10.sp,
                         color = Color.Gray,
                         textAlign = TextAlign.Center,
                         modifier = Modifier
@@ -411,6 +412,7 @@ fun CalculationMethodHint(
             Text(
                 text = methodName,
                 fontSize = 12.sp,
+                lineHeight = 12.sp,
                 fontWeight = FontWeight.Medium,
                 color = MaterialTheme.colorScheme.primary,
                 textAlign = TextAlign.End
