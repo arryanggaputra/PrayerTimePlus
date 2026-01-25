@@ -209,7 +209,15 @@ fun ManualLocationSearchView(
                                 val lat = address.latitude
                                 val lon = address.longitude
                                 
-                                PrayerPreferences.saveManualLocation(context, lat, lon, city, country)
+                                    // Save the manual location
+                                    PrayerPreferences.saveManualLocation(
+                                        context,
+                                        lat,
+                                        lon,
+                                        city,
+                                        country,
+                                        "" // Pass empty/null to trigger auto-detection in ViewModel!
+                                    )
                                 onLocationSelected()
                             }
                             .padding(16.dp)

@@ -244,7 +244,8 @@ fun LocationSettingsView(
                                         lat, 
                                         lon, 
                                         manualCity.trim(), 
-                                        manualCountry.trim()
+                                        manualCountry.trim(),
+                                        java.util.TimeZone.getDefault().id
                                     )
                                     
                                     showManualLocationDialog = false

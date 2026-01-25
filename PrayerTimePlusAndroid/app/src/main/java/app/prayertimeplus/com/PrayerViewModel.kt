@@ -153,7 +153,7 @@ class PrayerViewModel(application: Application) : AndroidViewModel(application) 
         _locationText.value = "Jakarta, Indonesia (Default)"
         _latitude.value = -6.2088
         _longitude.value = 106.8456
-        PrayerPreferences.saveLocation(getApplication(), "Jakarta", "Indonesia")
+        PrayerPreferences.saveLocation(getApplication(), "Jakarta", "Indonesia", "Asia/Jakarta")
         WidgetUpdateHelper.updateWidgets(getApplication())
         hasLocationBeenFetched = true
         fetchPrayersByCity("Jakarta", "Indonesia")
@@ -209,7 +209,8 @@ class PrayerViewModel(application: Application) : AndroidViewModel(application) 
                                 locationData.latitude,
                                 locationData.longitude,
                                 locationData.cityName,
-                                locationData.countryName
+                                locationData.countryName,
+                                TimeZone.getDefault().id
                             )
 
                             // Update widget with new location
@@ -270,11 +271,6 @@ class PrayerViewModel(application: Application) : AndroidViewModel(application) 
                     val data = json.optJSONObject("data")
                     val hijri = data?.optJSONObject("hijri")
                     
-                    // Format: "14 Ramadan 1445" - We need to manually construct or rely on API "date" field
-                    // iOS uses `result.data?.hijri?.formatted`? No, struct definition not visible but let's check JSON
-                    // Aladhan API returns formatted string often under `date` or we build it.
-                    // Let's assume we want "Day Month Year"
-                    
                     val day = hijri?.optString("day") ?: ""
                     val month = hijri?.optJSONObject("month")?.optString("en") ?: ""
                     val year = hijri?.optString("year") ?: ""
@@ -300,7 +296,55 @@ class PrayerViewModel(application: Application) : AndroidViewModel(application) 
             Log.i("PrayerViewModel", "Starting offline calculation for lat=$latitude, lon=$longitude")
 
             try {
-                val now = Calendar.getInstance()
+                // Resolve TimeZone: 
+                // 1. Try to get stored timezone.
+                // 2. If null, or if it matches System Default BUT the location is significantly different from System location,
+                //    we should try to "heal" it by fetching the correct timezone.
+                
+                // Resolve TimeZone: 
+                // 1. Try to get stored timezone.
+                val storedTzId = PrayerPreferences.getTimeZoneId(getApplication())
+                var effectiveTimeZone = if (storedTzId != null) TimeZone.getTimeZone(storedTzId) else null
+                
+                // 2. If null, we need to guess or usage system.
+                if (effectiveTimeZone == null) {
+                    val systemTz = TimeZone.getDefault()
+                    val systemOffsetMillis = systemTz.rawOffset
+                    
+                    // Estimate target offset (15 deg = 1 hour = 3600000 ms)
+                    val estimatedOffsetMillis = (longitude / 15.0 * 3600000).toLong()
+                    
+                    // Difference in hours
+                    val diffHours = Math.abs(systemOffsetMillis - estimatedOffsetMillis) / 3600000.0
+                    
+                    if (diffHours < 2.0) {
+                        // If the target is within ~2 timezones of the device, it's safer/better to usage the System TimeZone 
+                        // (it handles DST and political rules better than raw GMT).
+                        // e.g. User in Jakarta (GMT+7) searching for Surabaya (GMT+7).
+                        Log.i("PrayerViewModel", "Target location roughly matches System Timezone. Using System Default: ${systemTz.id}")
+                        effectiveTimeZone = systemTz
+                    } else {
+                        // Far away. Construct a proper GMT id.
+                        // Format MUST be "GMT+07:00" or "GMT-05:00" for guaranteed parsing.
+                        val hours = Math.round(longitude / 15.0).toInt()
+                        val sign = if (hours >= 0) "+" else "-"
+                        val absHours = Math.abs(hours)
+                        val gmtId = String.format(Locale.US, "GMT%s%02d:00", sign, absHours)
+                        
+                        Log.w("PrayerViewModel", "Timezone is NULL and far from system. Using estimated: $gmtId")
+                        effectiveTimeZone = TimeZone.getTimeZone(gmtId)
+                    }
+
+                    // Trigger background fetch to get precise timezone ID (e.g. "Europe/Berlin")
+                    fetchAndSaveRealTimeZone(latitude, longitude)
+                } 
+                
+                Log.i("PrayerViewModel", "Calculation using TimeZone: ${effectiveTimeZone!!.id} (${effectiveTimeZone.displayName})")
+                
+                // Re-sync 'now' to current UTC time but in the target timezone
+                val now = Calendar.getInstance(effectiveTimeZone)
+                now.time = Date() // Set to current instant
+                
                 val calcMethodStr = PrayerPreferences.getCalculationMethod(getApplication())
                 val juristicStr = PrayerPreferences.getJuristicMethod(getApplication())
                 
@@ -350,20 +394,63 @@ class PrayerViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
+    private fun fetchAndSaveRealTimeZone(lat: Double, lon: Double) {
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                // Aladhan Timings endpoint returns meta.timezone
+                val dateFormat = java.text.SimpleDateFormat("dd-MM-yyyy", Locale.getDefault())
+                val todayStr = dateFormat.format(Date())
+                // Use timingsByCity if we had city, but coordinates is safer
+                // https://api.aladhan.com/v1/timings/17-07-2007?latitude=51.508515&longitude=-0.1254872&method=2
+                // We just want the timezone from meta
+                
+                val urlString = "https://api.aladhan.com/v1/timings/$todayStr?latitude=$lat&longitude=$lon&method=4" // Method doesn't matter for timezone
+                Log.i("PrayerViewModel", "Fetching real timezone from: $urlString")
+                
+                val url = URL(urlString)
+                val connection = url.openConnection() as HttpURLConnection
+                connection.requestMethod = "GET"
+                connection.connectTimeout = 10000
+                connection.readTimeout = 10000
+                
+                if (connection.responseCode == 200) {
+                    val stream = connection.inputStream
+                    val reader = java.io.BufferedReader(java.io.InputStreamReader(stream))
+                    val response = StringBuilder()
+                    var line: String?
+                    while (reader.readLine().also { line = it } != null) {
+                        response.append(line)
+                    }
+                    reader.close()
+                    
+                    val json = JSONObject(response.toString())
+                    val data = json.optJSONObject("data")
+                    val meta = data?.optJSONObject("meta")
+                    val timezoneId = meta?.optString("timezone")
+                    
+                    if (!timezoneId.isNullOrEmpty()) {
+                        Log.i("PrayerViewModel", "Fetched real timezone: $timezoneId")
+                        // Save it
+                        PrayerPreferences.saveTimeZoneId(getApplication(), timezoneId)
+                        // Trigger Recalc on Main Thread
+                        withContext(Dispatchers.Main) {
+                            calculatePrayers(lat, lon)
+                        }
+                    }
+                }
+                connection.disconnect()
+            } catch (e: Exception) {
+                Log.e("PrayerViewModel", "Error fetching real timezone: ${e.message}")
+            }
+        }
+    }
+
     // Replace old fetch references
     fun fetchPrayersByCoordinates(latitude: Double, longitude: Double) {
          calculatePrayers(latitude, longitude)
     }
 
     fun fetchPrayersByCity(city: String, country: String) {
-        // City-based lookup is harder offline without a geocoding database.
-        // For now, we reuse the existing latitude/longitude if available, or warn.
-        // But the init block sets default lat/lon for Jakarta if mostly offline.
-        // If the user manually inputs city (which isn't in requirements yet, just coords/location),
-        // we normally rely on the LocationManager to give us coords.
-        // If this method is called, it's likely from legacy code or init.
-        // We will just use the current known lat/long from state or prefs.
-        
         val lat = _latitude.value
         val lon = _longitude.value
         if (lat != 0.0 && lon != 0.0) {

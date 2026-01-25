@@ -3,6 +3,7 @@ package app.prayertimeplus.com.utils
 import java.util.Calendar
 import java.util.Date
 import java.util.TimeZone
+import android.util.Log
 import kotlin.math.*
 
 /**
@@ -109,16 +110,26 @@ object PrayerTimeCalculator {
         longitude: Double,
         date: Calendar,
         method: CalculationMethod = CalculationMethod.MWL,
-        juristic: JuristicMethod = JuristicMethod.STANDARD,
-        highLatitudeRule: HighLatitudeRule = HighLatitudeRule.NONE
+        juristic: JuristicMethod = JuristicMethod.STANDARD
     ): Map<String, String> {
-
         val params = getParameters(method)
         
-        // 1. Setup Date / Loop
-        // We will match the JS "computeTimes" logic.
-        // JS uses defaults: Fajr 5, Sunrise 6, Dhuhr 12, Asr 13, Sunset 18, Maghrib 18, Isha 18
-        var times = mutableMapOf(
+        Log.i("PrayerTimeCalculator", "----- PRAYER TIME DEBUG START -----")
+        Log.i("PrayerTimeCalculator", "📍 Inputs:")
+        Log.i("PrayerTimeCalculator", "   Latitude: $latitude, Longitude: $longitude")
+        Log.i("PrayerTimeCalculator", "   Date: ${date.time}")
+        Log.i("PrayerTimeCalculator", "   Method: $method, Juristic: $juristic")
+        Log.i("PrayerTimeCalculator", "   Params: FajrAngle=${params.fajrAngle}, IshaAngle=${params.ishaAngle}")
+
+        // 1. Julian Day
+        val julianDay = getJulianDay(date)
+        val DBase = julianDay - 2451545.0
+        
+        Log.i("PrayerTimeCalculator", "🔢 Intermediate:")
+        Log.i("PrayerTimeCalculator", "   DBase (Julian Day Offset): $DBase")
+
+        // 2. Initial times
+        var times: MutableMap<String, Double> = mutableMapOf(
             "Fajr" to 5.0,
             "Sunrise" to 6.0,
             "Dhuhr" to 12.0,
@@ -128,115 +139,73 @@ object PrayerTimeCalculator {
             "Isha" to 18.0
         )
 
-        // JDate Reference (days since J2000.0) for the start of the day (00:00 UTC? No, JS uses local date components to build UTC timestamp)
-        // JS: this.utcTime = Date.UTC(date[0], date[1] - 1, date[2]);
-        // JS: const D = this.utcTime / 864e5 - 10957.5 + ...
+        // 3. Compute times
+        times = processTimes(times, DBase, latitude, longitude, params, juristic).toMutableMap()
+
+        // 4. Adjust times (Maghrib interval etc)
+        times = updateTimes(times, params).toMutableMap()
         
-        // We need D corresponding to 00:00 of the given date in UTC?
-        // Actually the JS takes the input date components (year, month, day) and treats them as UTC components for the base checking.
-        // Let's replicate this.
+        Log.i("PrayerTimeCalculator", "⏱ Raw Times (Hours after midnight):")
+        Log.i("PrayerTimeCalculator", "   $times")
+
+        // 5. Format results
+        val timeZone = date.timeZone
+        val offsetMillis = timeZone.getOffset(date.timeInMillis)
+        val tzOffset = offsetMillis / 3600000.0
+        
+        Log.i("PrayerTimeCalculator", "🌍 Timezone:")
+        Log.i("PrayerTimeCalculator", "   ID: ${timeZone.id}")
+        Log.i("PrayerTimeCalculator", "   Offset (hours): $tzOffset")
+
+        val result = mutableMapOf<String, String>()
+        val order = listOf("Fajr", "Sunrise", "Dhuhr", "Asr", "Maghrib", "Isha")
+
+        for (name in order) {
+            val t = times[name] ?: continue
+            result[name] = formatTime(t, name, longitude, tzOffset)
+        }
+        
+        android.util.Log.i("PrayerTimeCalculator", "🏁 Final Output:")
+        android.util.Log.i("PrayerTimeCalculator", "   $result")
+        android.util.Log.i("PrayerTimeCalculator", "----- PRAYER TIME DEBUG END -----")
+
+        return result
+    }
+
+    private fun formatTime(timeHours: Double, prayerName: String, longitude: Double, tzOffset: Double): String {
+        if (timeHours.isNaN()) return "00:00"
+
+        // Apply longitude correction (LMT -> UTC) and then Timezone
+        // iOS: var localHours = hours - (longitude / 15.0) + tzOffset
+        var localHours = timeHours - (longitude / 15.0) + tzOffset
+
+        while (localHours < 0) { localHours += 24.0 }
+        while (localHours >= 24) { localHours -= 24.0 }
+
+        var totalMinutes = round(localHours * 60).toInt()
+        totalMinutes += SAFETY_OFFSET[prayerName] ?: 0
+
+        val h = (totalMinutes / 60) % 24
+        val m = totalMinutes % 60
+        
+        return String.format("%02d:%02d", h, m)
+    }
+
+    private fun getJulianDay(date: Calendar): Double {
         val year = date.get(Calendar.YEAR)
-        val month = date.get(Calendar.MONTH) // 0-indexed in Java/Kotlin Calendar
+        val month = date.get(Calendar.MONTH) + 1 // 1-indexed for Julian Day calculation
         val day = date.get(Calendar.DAY_OF_MONTH)
-        
         // Milliseconds for UTC midnight of that date
         val calendarUTC = Calendar.getInstance(TimeZone.getTimeZone("UTC"))
-        calendarUTC.set(year, month, day, 0, 0, 0)
+        calendarUTC.set(year, month - 1, day, 0, 0, 0)
         calendarUTC.set(Calendar.MILLISECOND, 0)
         val utcTimeMillis = calendarUTC.timeInMillis
         
         // D_base = days since J2000.0
         // J2000.0 is 2451545.0 JD.
-        // 1970 epoch is 2440587.5 JD.
-        // Diff is 10957.5
         val D_base = utcTimeMillis / 86400000.0 - 10957.5 
-
-        // 1 Iteration is default in JS
-        val iterations = 1
-        for (i in 0 until iterations) {
-            times = processTimes(times, D_base, latitude, longitude, params, juristic).toMutableMap()
-        }
         
-        // Adjust High Latitudes (skip for now unless critical, JS has it in 'adjustHighLats')
-        
-        // Update Times (Maghrib/Isha/Dhuhr adjustments)
-        times = updateTimes(times, params).toMutableMap()
-        
-        // Output Formatting
-        // JS: Convert to local time
-        // JS "convertTimes": time = time - lng/15. timestamp = utcTime + time * 36e5. round.
-        
-        // In our ViewModel we assumed the library returns local "HH:MM".
-        // The JS library allows formatting to 24h string.
-        // It uses: date = new Date(timestamp + (utcOffset)*6e4). toLocaleTimeString.
-        
-        // Our 'times' map currently holds values like 5.5 (5:30) but calculated effectively in "UTC-ish" context relative to the sun position logic which uses local time guess.
-        
-        // Wait, the sunPosition formula: this.value(time) / 24 - lng / 360
-        // 'time' is hours passed in. 'lng' is longitude.
-        // This calculates the sun position at that universal time?
-        // D is effectively "Days since J2000 + fraction of day".
-        // If 'time' is 12 (noon) and 'lng' is 0 (Greenwich), fraction is 0.5. Correct.
-        // If 'time' is 12 (noon) and 'lng' is 180 (East), fraction is 0.5 - 0.5 = 0.
-        // So 'time' represents "Local Solar Time" estimation passed into 'sunPosition'.
-        // The result of 'computeTimes' is in strictly "Hours" (Local Solar Time? No).
-        
-        // Let's trace JS 'convertTimes':
-        // const lng = this.settings.location[1];
-        // for (let i in times) {
-        //     const time = times[i] - lng / 15;
-        //     const timestamp = this.utcTime + Math.floor(time * 36e5); 
-        //     times[i] = this.roundTime(timestamp);
-        // }
-        // 'times[i]' comes out of 'processTimes'. 
-        // 'angleTime' returns 'midDay + diff'. 'midDay' is '12 - eqt'. 
-        // So these times are essentially "Local Mean Time" (LMT) + equation of time adjustments.
-        // Subtracting 'lng / 15' converts LMT to GMT/UTC.
-        // Then adding to 'utcTime' (midnight UTC of the day) gives the timestamp.
-        
-        val timezoneOffsetHours = date.timeZone.getOffset(date.timeInMillis) / 3600000.0
-        
-        val formatter = { timeHours: Double, prayerName: String ->
-            // JS Logic: 
-            // 1. time - lng/15 -> UTC Hours
-            val timeUTC = timeHours - longitude / 15.0
-            
-            // 2. Add to base UTC date -> Timestamp
-            // val timestamp = utcTimeMillis + (timeUTC * 3600000.0).toLong()
-            
-            // 3. Rounding (nearest minute)
-            // round(timestamp / 60000) * 60000
-            // We can just round the hours
-            
-            // 4. Timezone adjust
-            // The timestamp is absolute time. To display, we wrap it in a Calendar with local timezone.
-            // Or simpler: resultHours = timeUTC + timezoneOffsetHours
-            
-            var localHours = timeUTC + timezoneOffsetHours
-            
-            // Normalize
-            while (localHours < 0) localHours += 24.0
-            while (localHours >= 24) localHours -= 24.0
-            
-            // Rounding Strategy: Standard rounding + safety offset (matching iOS)
-            var totalMinutes = round(localHours * 60).toInt()
-            totalMinutes += SAFETY_OFFSET[prayerName] ?: 0
-            
-            val h = totalMinutes / 60
-            val m = totalMinutes % 60
-            
-            // Format
-            String.format("%02d:%02d", h % 24, m)
-        }
-
-        return mapOf(
-            "Fajr" to formatter((times["Fajr"] ?: 0.0) + (params.adjustments["Fajr"] ?: 0) / 60.0, "Fajr"),
-            "Sunrise" to formatter((times["Sunrise"] ?: 0.0) + (params.adjustments["Sunrise"] ?: 0) / 60.0, "Sunrise"),
-            "Dhuhr" to formatter((times["Dhuhr"] ?: 0.0) + (params.adjustments["Dhuhr"] ?: 0) / 60.0, "Dhuhr"),
-            "Asr" to formatter((times["Asr"] ?: 0.0) + (params.adjustments["Asr"] ?: 0) / 60.0, "Asr"),
-            "Maghrib" to formatter((times["Maghrib"] ?: 0.0) + (params.adjustments["Maghrib"] ?: 0) / 60.0, "Maghrib"),
-            "Isha" to formatter((times["Isha"] ?: 0.0) + (params.adjustments["Isha"] ?: 0) / 60.0, "Isha")
-        )
+        return D_base + 2451545.0
     }
 
     private fun processTimes(

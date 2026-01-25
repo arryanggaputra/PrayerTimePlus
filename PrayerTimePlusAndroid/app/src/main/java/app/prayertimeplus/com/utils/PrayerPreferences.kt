@@ -11,27 +11,31 @@ object PrayerPreferences {
     private const val KEY_LONGITUDE = "longitude"
     private const val KEY_USE_GPS = "use_gps"
 
+    private const val KEY_TIMEZONE = "timezone_id"
+
     fun getPreferences(context: Context): SharedPreferences {
         return context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
     }
 
-    fun saveLocation(context: Context, city: String, country: String) {
+    fun saveLocation(context: Context, city: String, country: String, timeZoneId: String) {
         getPreferences(context).edit().apply {
             putString(KEY_CITY, city)
             putString(KEY_COUNTRY, country)
+            putString(KEY_TIMEZONE, timeZoneId)
             putBoolean(KEY_USE_GPS, false)
             apply()
         }
     }
 
     // Save manual location (GPS OFF)
-    fun saveManualLocation(context: Context, latitude: Double, longitude: Double, city: String, country: String) {
-        android.util.Log.i("PrayerPreferences", "saveManualLocation: $city, $country (lat=$latitude, lon=$longitude) - Setting GPS to FALSE")
+    fun saveManualLocation(context: Context, latitude: Double, longitude: Double, city: String, country: String, timeZoneId: String) {
+        android.util.Log.i("PrayerPreferences", "saveManualLocation: $city, $country (lat=$latitude, lon=$longitude, tz=$timeZoneId) - Setting GPS to FALSE")
         getPreferences(context).edit().apply {
             putFloat(KEY_LATITUDE, latitude.toFloat())
             putFloat(KEY_LONGITUDE, longitude.toFloat())
             putString(KEY_CITY, city)
             putString(KEY_COUNTRY, country)
+            putString(KEY_TIMEZONE, timeZoneId)
             putBoolean(KEY_USE_GPS, false) // Manual location, so GPS is OFF
             apply()
         }
@@ -41,19 +45,29 @@ object PrayerPreferences {
     }
     
     // Save GPS location (GPS ON)
-    fun saveGpsLocation(context: Context, latitude: Double, longitude: Double, city: String, country: String) {
-        android.util.Log.i("PrayerPreferences", "saveGpsLocation: $city, $country (lat=$latitude, lon=$longitude) - Setting GPS to TRUE")
+    fun saveGpsLocation(context: Context, latitude: Double, longitude: Double, city: String, country: String, timeZoneId: String) {
+        android.util.Log.i("PrayerPreferences", "saveGpsLocation: $city, $country (lat=$latitude, lon=$longitude, tz=$timeZoneId) - Setting GPS to TRUE")
         getPreferences(context).edit().apply {
             putFloat(KEY_LATITUDE, latitude.toFloat())
             putFloat(KEY_LONGITUDE, longitude.toFloat())
             putString(KEY_CITY, city)
             putString(KEY_COUNTRY, country)
+            putString(KEY_TIMEZONE, timeZoneId)
             putBoolean(KEY_USE_GPS, true) // GPS location, so GPS stays ON
             apply()
         }
         android.util.Log.i("PrayerPreferences", "saveGpsLocation: Saved. GPS setting is now: ${useGps(context)}")
         // Trigger widget update which will recalculate prayer times
         WidgetUpdateHelper.updateWidgets(context)
+    }
+    
+    fun getTimeZoneId(context: Context): String? {
+        val id = getPreferences(context).getString(KEY_TIMEZONE, null)
+        return if (id.isNullOrEmpty()) null else id
+    }
+
+    fun saveTimeZoneId(context: Context, timeZoneId: String) {
+        getPreferences(context).edit().putString(KEY_TIMEZONE, timeZoneId).apply()
     }
 
     fun getCity(context: Context): String {
