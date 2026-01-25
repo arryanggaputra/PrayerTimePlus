@@ -68,6 +68,11 @@ fun OnboardingScreen(
         ) 
     }
 
+    // Handle back press to navigate between onboarding pages
+    androidx.activity.compose.BackHandler(enabled = currentPage > 0) {
+        currentPage -= 1
+    }
+
     Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         // Simple manually implemented Pager using AnimatedContent (safe from experimental/version issues)
         androidx.compose.animation.AnimatedContent(
@@ -125,18 +130,22 @@ fun WelcomePage(onNext: () -> Unit) {
     ) {
         Spacer(modifier = Modifier.weight(1f))
         
-        // Icon / Logo Placeholder
+        // App Logo
         Box(
             modifier = Modifier
                 .size(120.dp)
-                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.1f), CircleShape),
+                .background(Color.Transparent, CircleShape), // Transparent or white depending on icon
             contentAlignment = Alignment.Center
         ) {
-            Icon(
-                imageVector = Icons.Default.Archive, // Placeholder for App Icon
-                contentDescription = null,
-                modifier = Modifier.size(64.dp),
-                tint = MaterialTheme.colorScheme.primary
+            // Using AndroidView to render adaptive icon (mipmap) which Compose painterResource may crash on
+            androidx.compose.ui.viewinterop.AndroidView(
+                factory = { ctx ->
+                    android.widget.ImageView(ctx).apply {
+                        setImageResource(R.mipmap.ic_launcher)
+                        scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
+                    }
+                },
+                modifier = Modifier.size(120.dp)
             )
         }
         
