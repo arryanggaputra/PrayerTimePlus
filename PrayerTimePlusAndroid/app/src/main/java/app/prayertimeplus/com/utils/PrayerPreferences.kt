@@ -241,4 +241,15 @@ object PrayerPreferences {
     
     fun getPrayerCorrection(context: Context, prayerName: String): Int = getCorrection(context, prayerName)
     fun savePrayerCorrection(context: Context, prayerName: String, minutes: Int) = saveCorrection(context, prayerName, minutes)
+
+    // Onboarding
+    private const val KEY_ONBOARDING_COMPLETED = "onboarding_completed"
+
+    fun isOnboardingCompleted(context: Context): Boolean {
+        return getPreferences(context).getBoolean(KEY_ONBOARDING_COMPLETED, false)
+    }
+
+    fun setOnboardingCompleted(context: Context, completed: Boolean) {
+        getPreferences(context).edit().putBoolean(KEY_ONBOARDING_COMPLETED, completed).apply()
+    }
 }

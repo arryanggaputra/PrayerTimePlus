@@ -155,27 +155,41 @@ class MainActivity : ComponentActivity() {
                 if (showSplash) {
                     SplashScreen()
                 } else {
-                    MainScreen(
-                        prayers = prayersState.value,
-                        modifier = Modifier.fillMaxSize(),
-                        isLoading = isLoadingState.value,
-                        errorMessage = errorState.value,
-                        onRetry = { vm.retry() },
-                        hijriDate = hijriState.value,
-                        locationText = locationState.value,
-                        latitude = latitudeState.value,
-                        longitude = longitudeState.value,
-                        onLocationClick = {
-                            Log.d("MainActivity", "Location text clicked - refetching location")
-                            vm.fetchCurrentLocation()
-                        },
-                        isLocationDenied = isLocationDenied,
-                        calculationMethodName = calculationMethodState.value,
-                        onLocationChanged = {
-                            Log.d("MainActivity", "Location changed callback received - refreshing data")
-                            vm.refreshLocationData()
-                        }
-                    )
+                    var onboardingCompleted by remember { mutableStateOf(PrayerPreferences.isOnboardingCompleted(this@MainActivity)) }
+                    
+                    if (!onboardingCompleted) {
+                         app.prayertimeplus.com.ui.OnboardingScreen(
+                             onFinish = {
+                                 onboardingCompleted = true
+                                 // Permissions might have been granted in onboarding, refresh location if needed
+                                 if (PrayerPreferences.useGps(this@MainActivity)) {
+                                     vm.fetchCurrentLocation()
+                                 }
+                             }
+                         )
+                    } else {
+                        MainScreen(
+                            prayers = prayersState.value,
+                            modifier = Modifier.fillMaxSize(),
+                            isLoading = isLoadingState.value,
+                            errorMessage = errorState.value,
+                            onRetry = { vm.retry() },
+                            hijriDate = hijriState.value,
+                            locationText = locationState.value,
+                            latitude = latitudeState.value,
+                            longitude = longitudeState.value,
+                            onLocationClick = {
+                                Log.d("MainActivity", "Location text clicked - refetching location")
+                                vm.fetchCurrentLocation()
+                            },
+                            isLocationDenied = isLocationDenied,
+                            calculationMethodName = calculationMethodState.value,
+                            onLocationChanged = {
+                                Log.d("MainActivity", "Location changed callback received - refreshing data")
+                                vm.refreshLocationData()
+                            }
+                        )
+                    }
                 }
             }
         }
