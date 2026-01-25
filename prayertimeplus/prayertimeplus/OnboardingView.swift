@@ -80,7 +80,13 @@ struct WelcomePage: View {
                     .foregroundColor(.white)
                     .frame(maxWidth: .infinity)
                     .frame(height: 50)
-                    .background(Color.green) // Using app theme green
+                    .background(
+                        LinearGradient(
+                            gradient: Gradient(colors: [.greenPrimary, .greenSecondary]),
+                            startPoint: .leading,
+                            endPoint: .trailing
+                        )
+                    ) // Using app theme gradient
                     .cornerRadius(12)
             }
             .padding(.horizontal, 30)
@@ -113,7 +119,7 @@ struct LocationPermissionPage: View {
                 .resizable()
                 .scaledToFit()
                 .frame(width: 100, height: 100)
-                .foregroundColor(.green)
+                .foregroundColor(.greenPrimary)
             
             Text("Enable Location")
                 .font(.title2)
@@ -135,14 +141,27 @@ struct LocationPermissionPage: View {
                     .foregroundColor(.white)
                     .frame(maxWidth: .infinity)
                     .frame(height: 50)
-                    .background(Color.green)
+                    .background(
+                        LinearGradient(
+                            gradient: Gradient(colors: [.greenPrimary, .greenSecondary]),
+                            startPoint: .leading,
+                            endPoint: .trailing
+                        )
+                    )
                     .cornerRadius(12)
             }
             .padding(.horizontal, 30)
             .onChange(of: locationManager.authorizationStatus) { status in
                 if status == .authorizedWhenInUse || status == .authorizedAlways {
-                    PrayerPreferences.saveLocation(city: "Locating...", country: "", timeZoneIdentifier: TimeZone.current.identifier) // Temporary
-                    // Ideally we fetch location here, but let's assume Main View handles it if permissions granted
+                    PrayerPreferences.saveLocation(city: "Locating...", country: "", timeZoneIdentifier: TimeZone.current.identifier)
+                    onNext()
+                }
+            }
+            .onAppear {
+                // Check immediate status in case already granted
+                let status = locationManager.authorizationStatus
+                if status == .authorizedWhenInUse || status == .authorizedAlways {
+                    PrayerPreferences.saveLocation(city: "Locating...", country: "", timeZoneIdentifier: TimeZone.current.identifier)
                     onNext()
                 }
             }
@@ -159,12 +178,12 @@ struct LocationPermissionPage: View {
 
 class LocationManagerDelegate: NSObject, ObservableObject, CLLocationManagerDelegate {
     private let locationManager = CLLocationManager()
-    @Published var authorizationStatus: CLAuthorizationStatus = .notDetermined
+    @Published var authorizationStatus: CLAuthorizationStatus
     
     override init() {
+        self.authorizationStatus = locationManager.authorizationStatus
         super.init()
         locationManager.delegate = self
-        authorizationStatus = locationManager.authorizationStatus
     }
     
     func requestLocation() {
@@ -172,7 +191,9 @@ class LocationManagerDelegate: NSObject, ObservableObject, CLLocationManagerDele
     }
     
     func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
-        authorizationStatus = manager.authorizationStatus
+        DispatchQueue.main.async {
+            self.authorizationStatus = manager.authorizationStatus
+        }
     }
 }
 
@@ -181,10 +202,8 @@ struct CalculationMethodPage: View {
     var onBack: () -> Void
     var onFinish: () -> Void
     
-    // Mapping for display (simplified for brevity, can usage complete map or enum if available)
-    let methods = [
-        "MWL", "ISNA", "EGYPT", "MAKKAH", "KARACHI", "TEHRAN", "JAFARI" // Add all if possible
-    ]
+    // Usage all cases from the shared enum
+    let methods = CalculationMethod.allCases
     
     var body: some View {
         VStack(spacing: 0) {
@@ -207,21 +226,25 @@ struct CalculationMethodPage: View {
                 .foregroundColor(.gray)
                 .padding(.bottom, 20)
             
-            // Reusing the List or extracting it?
-            // Reusing logic from CalculationMethodSettingsView would be best, but we'll build a simple list here for speed and clean look
             List {
                 ForEach(methods, id: \.self) { method in
                     Button(action: {
-                        selectedMethod = method
-                        PrayerPreferences.saveCalculationMethod(method)
+                        selectedMethod = method.rawValue
+                        PrayerPreferences.saveCalculationMethod(method.rawValue)
                     }) {
                         HStack {
-                            Text(method)
-                                .foregroundColor(.primary)
+                            VStack(alignment: .leading) {
+                                Text(method.rawValue)
+                                    .font(.body)
+                                    .foregroundColor(.primary)
+                                Text(method.displayName)
+                                    .font(.caption)
+                                    .foregroundColor(.gray)
+                            }
                             Spacer()
-                            if selectedMethod == method {
+                            if selectedMethod == method.rawValue {
                                 Image(systemName: "checkmark")
-                                    .foregroundColor(.green)
+                                    .foregroundColor(.greenPrimary)
                             }
                         }
                     }
@@ -235,7 +258,13 @@ struct CalculationMethodPage: View {
                     .foregroundColor(.white)
                     .frame(maxWidth: .infinity)
                     .frame(height: 50)
-                    .background(Color.green)
+                    .background(
+                        LinearGradient(
+                            gradient: Gradient(colors: [.greenPrimary, .greenSecondary]),
+                            startPoint: .leading,
+                            endPoint: .trailing
+                        )
+                    )
                     .cornerRadius(12)
             }
             .padding(30)
