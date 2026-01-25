@@ -92,39 +92,54 @@ class MainActivity : ComponentActivity() {
 
                 // Request location permission on first composition
                 LaunchedEffect(Unit) {
-                    // Check if we already have a saved location from previous session
-                    val hasLocationSaved = PrayerPreferences.getCity(this@MainActivity) != "Jakarta" ||
-                                          PrayerPreferences.useGps(this@MainActivity)
+                    // Check if GPS is enabled in preferences
+                    val useGps = PrayerPreferences.useGps(this@MainActivity)
+                    Log.d("MainActivity", "LaunchedEffect: useGps = $useGps")
+                    
+                    // Only request GPS if use_gps is true
+                    if (useGps) {
+                        Log.d("MainActivity", "GPS is ON - checking if we need to fetch location")
+                        // Check if we already have a saved location from previous session
+                        val hasLocationSaved = PrayerPreferences.getCity(this@MainActivity) != "Jakarta" ||
+                                              PrayerPreferences.useGps(this@MainActivity)
 
-                    // Only fetch location if we don't have any saved location yet
-                    if (!hasLocationSaved) {
-                        val hasLocationPermission = ContextCompat.checkSelfPermission(
-                            this@MainActivity,
-                            Manifest.permission.ACCESS_FINE_LOCATION
-                        ) == PackageManager.PERMISSION_GRANTED
-                        
-                        val needsNotifPermission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                            ContextCompat.checkSelfPermission(
+                        // Only fetch location if we don't have any saved location yet
+                        if (!hasLocationSaved) {
+                            Log.d("MainActivity", "No saved location - requesting GPS")
+                            val hasLocationPermission = ContextCompat.checkSelfPermission(
                                 this@MainActivity,
-                                Manifest.permission.POST_NOTIFICATIONS
-                            ) != PackageManager.PERMISSION_GRANTED
-                        } else false
-
-                        if (hasLocationPermission && !needsNotifPermission) {
-                            vm.fetchCurrentLocation()
-                        } else {
-                            val permissionsToRequest = mutableListOf(
-                                Manifest.permission.ACCESS_FINE_LOCATION,
-                                Manifest.permission.ACCESS_COARSE_LOCATION
-                            )
-                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                                permissionsToRequest.add(Manifest.permission.POST_NOTIFICATIONS)
-                            }
+                                Manifest.permission.ACCESS_FINE_LOCATION
+                            ) == PackageManager.PERMISSION_GRANTED
                             
-                            locationPermissionLauncher.launch(permissionsToRequest.toTypedArray())
+                            val needsNotifPermission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                ContextCompat.checkSelfPermission(
+                                    this@MainActivity,
+                                    Manifest.permission.POST_NOTIFICATIONS
+                                ) != PackageManager.PERMISSION_GRANTED
+                            } else false
+
+                            if (hasLocationPermission && !needsNotifPermission) {
+                                Log.d("MainActivity", "Has permissions - calling fetchCurrentLocation()")
+                                vm.fetchCurrentLocation()
+                            } else {
+                                Log.d("MainActivity", "Missing permissions - launching permission request")
+                                val permissionsToRequest = mutableListOf(
+                                    Manifest.permission.ACCESS_FINE_LOCATION,
+                                    Manifest.permission.ACCESS_COARSE_LOCATION
+                                )
+                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                    permissionsToRequest.add(Manifest.permission.POST_NOTIFICATIONS)
+                                }
+                                
+                                locationPermissionLauncher.launch(permissionsToRequest.toTypedArray())
+                            }
+                        } else {
+                            Log.d("MainActivity", "Location already saved - skipping GPS fetch")
                         }
+                    } else {
+                        Log.d("MainActivity", "GPS is OFF - using saved manual location")
                     }
-                    // If location is already saved, ViewModel will use it from init
+                    // If GPS is disabled or location is already saved, ViewModel will use saved location from init
                 }
 
                 // Reference loading/error for lint and debugging (read values directly)

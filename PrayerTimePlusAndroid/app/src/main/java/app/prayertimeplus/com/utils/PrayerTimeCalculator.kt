@@ -22,7 +22,17 @@ enum class CalculationMethod(val displayName: String) {
     RUSSIA("Spiritual Administration of Muslims of Russia"),
     INDONESIA("Kemenag Indonesia"),
     MALAYSIA("JAKIM Malaysia"),
-    SINGAPORE("MUIS Singapore")
+    SINGAPORE("MUIS Singapore"),
+    GULF("Gulf Region"),
+    KUWAIT("Kuwait"),
+    QATAR("Qatar"),
+    TURKEY("Diyanet İşleri Başkanlığı, Turkey"),
+    DUBAI("Dubai"),
+    TUNISIA("Tunisia"),
+    ALGERIA("Algeria"),
+    MOROCCO("Morocco"),
+    PORTUGAL("Comunidade Islamica de Lisboa"),
+    JORDAN("Ministry of Awqaf, Jordan")
 }
 
 enum class JuristicMethod {
@@ -52,6 +62,16 @@ object PrayerTimeCalculator {
     // -------------------------------------------------------------------------
     // Configuration
     // -------------------------------------------------------------------------
+    
+    // Kehati-hatian (iḥtiyāṭ) - Safety offset in minutes to ensure prayer times are not too early
+    private val SAFETY_OFFSET = mapOf(
+        "Fajr" to 2,
+        "Sunrise" to 0,
+        "Dhuhr" to 1,
+        "Asr" to 1,
+        "Maghrib" to 1,
+        "Isha" to 2
+    )
 
     fun getParameters(method: CalculationMethod): CalculationParameters {
         return when (method) {
@@ -64,20 +84,19 @@ object PrayerTimeCalculator {
             CalculationMethod.JAFARI -> CalculationParameters(16.0, 14.0, maghribAngle = 4.0, method = method)
             CalculationMethod.FRANCE -> CalculationParameters(12.0, 12.0, method = method)
             CalculationMethod.RUSSIA -> CalculationParameters(16.0, 15.0, method = method)
-            CalculationMethod.INDONESIA -> CalculationParameters(
-                20.0, 18.0, 
-                method = method,
-                adjustments = mapOf(
-                    "Fajr" to 2, 
-                    "Sunrise" to 2, 
-                    "Dhuhr" to 2, 
-                    "Asr" to 2, 
-                    "Maghrib" to 2, 
-                    "Isha" to 2
-                )
-            )
-            CalculationMethod.MALAYSIA -> CalculationParameters(20.0, 18.0, maghribInterval = 2, method = method) // Often 20, 18 or 19
+            CalculationMethod.INDONESIA -> CalculationParameters(20.0, 18.0, method = method)
+            CalculationMethod.MALAYSIA -> CalculationParameters(20.0, 18.0, maghribInterval = 2, method = method)
             CalculationMethod.SINGAPORE -> CalculationParameters(20.0, 18.0, maghribInterval = 2, method = method)
+            CalculationMethod.GULF -> CalculationParameters(19.5, 0.0, ishaInterval = 90, method = method)
+            CalculationMethod.KUWAIT -> CalculationParameters(18.0, 17.5, method = method)
+            CalculationMethod.QATAR -> CalculationParameters(18.0, 0.0, ishaInterval = 90, method = method)
+            CalculationMethod.TURKEY -> CalculationParameters(18.0, 17.0, method = method)
+            CalculationMethod.DUBAI -> CalculationParameters(18.2, 18.2, method = method)
+            CalculationMethod.TUNISIA -> CalculationParameters(18.0, 18.0, method = method)
+            CalculationMethod.ALGERIA -> CalculationParameters(18.0, 17.0, method = method)
+            CalculationMethod.MOROCCO -> CalculationParameters(19.0, 17.0, method = method)
+            CalculationMethod.PORTUGAL -> CalculationParameters(18.0, 0.0, ishaInterval = 77, maghribInterval = 3, method = method)
+            CalculationMethod.JORDAN -> CalculationParameters(18.0, 18.0, maghribInterval = 5, method = method)
         }
     }
 
@@ -177,7 +196,7 @@ object PrayerTimeCalculator {
         
         val timezoneOffsetHours = date.timeZone.getOffset(date.timeInMillis) / 3600000.0
         
-        val formatter = { timeHours: Double ->
+        val formatter = { timeHours: Double, prayerName: String ->
             // JS Logic: 
             // 1. time - lng/15 -> UTC Hours
             val timeUTC = timeHours - longitude / 15.0
@@ -199,22 +218,24 @@ object PrayerTimeCalculator {
             while (localHours < 0) localHours += 24.0
             while (localHours >= 24) localHours -= 24.0
             
-            // Rounding Strategy: CEIL to be safe (prevent praying before time)
-            val totalMinutes = ceil(localHours * 60).toInt()
+            // Rounding Strategy: Standard rounding + safety offset (matching iOS)
+            var totalMinutes = round(localHours * 60).toInt()
+            totalMinutes += SAFETY_OFFSET[prayerName] ?: 0
+            
             val h = totalMinutes / 60
             val m = totalMinutes % 60
             
             // Format
-             String.format("%02d:%02d", h % 24, m)
+            String.format("%02d:%02d", h % 24, m)
         }
 
         return mapOf(
-            "Fajr" to formatter((times["Fajr"] ?: 0.0) + (params.adjustments["Fajr"] ?: 0) / 60.0),
-            "Sunrise" to formatter((times["Sunrise"] ?: 0.0) + (params.adjustments["Sunrise"] ?: 0) / 60.0),
-            "Dhuhr" to formatter((times["Dhuhr"] ?: 0.0) + (params.adjustments["Dhuhr"] ?: 0) / 60.0),
-            "Asr" to formatter((times["Asr"] ?: 0.0) + (params.adjustments["Asr"] ?: 0) / 60.0),
-            "Maghrib" to formatter((times["Maghrib"] ?: 0.0) + (params.adjustments["Maghrib"] ?: 0) / 60.0),
-            "Isha" to formatter((times["Isha"] ?: 0.0) + (params.adjustments["Isha"] ?: 0) / 60.0)
+            "Fajr" to formatter((times["Fajr"] ?: 0.0) + (params.adjustments["Fajr"] ?: 0) / 60.0, "Fajr"),
+            "Sunrise" to formatter((times["Sunrise"] ?: 0.0) + (params.adjustments["Sunrise"] ?: 0) / 60.0, "Sunrise"),
+            "Dhuhr" to formatter((times["Dhuhr"] ?: 0.0) + (params.adjustments["Dhuhr"] ?: 0) / 60.0, "Dhuhr"),
+            "Asr" to formatter((times["Asr"] ?: 0.0) + (params.adjustments["Asr"] ?: 0) / 60.0, "Asr"),
+            "Maghrib" to formatter((times["Maghrib"] ?: 0.0) + (params.adjustments["Maghrib"] ?: 0) / 60.0, "Maghrib"),
+            "Isha" to formatter((times["Isha"] ?: 0.0) + (params.adjustments["Isha"] ?: 0) / 60.0, "Isha")
         )
     }
 

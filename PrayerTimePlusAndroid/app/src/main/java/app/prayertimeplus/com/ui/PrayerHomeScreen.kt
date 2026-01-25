@@ -80,6 +80,9 @@ fun PrayerHomeScreen(
     }
 
     val nowMinutes = now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE)
+    
+    // LOG: Show what location is being displayed
+    android.util.Log.i("HomeScreen", "HOME: locationText=$locationText, prayers=${prayers.size}")
 
     fun timeToMinutes(t: String): Int {
         val parts = t.split(':')

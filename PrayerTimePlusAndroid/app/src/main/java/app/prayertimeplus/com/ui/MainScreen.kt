@@ -143,7 +143,7 @@ fun MainScreen(
                     )
                 }
                 AppScreen.SETTINGS -> {
-                     SettingsScreen(
+                     SettingsNavHost(
                         modifier = Modifier
                             .fillMaxSize()
                             .padding(bottom = paddingValues.calculateBottomPadding())

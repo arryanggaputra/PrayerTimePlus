@@ -71,17 +71,14 @@ dependencies {
     // Material icons (extended) for vector icons
     implementation("androidx.compose.material:material-icons-extended")
 
-    // Retrofit + OkHttp + kotlinx.serialization
-    implementation("com.squareup.retrofit2:retrofit:2.9.0")
-    implementation("com.jakewharton.retrofit:retrofit2-kotlinx-serialization-converter:0.8.0")
-    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.6.0")
-    implementation("com.squareup.okhttp3:okhttp:4.11.0")
-
     // ViewModel KTX
     implementation("androidx.lifecycle:lifecycle-viewmodel-ktx:2.6.1")
     // Compose ViewModel helpers
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.6.1")
     implementation("androidx.compose.ui:ui-text-google-fonts:1.6.0")
+    
+    // Navigation Compose
+    implementation("androidx.navigation:navigation-compose:2.7.6")
 
     // Google Play Services - Location
     implementation("com.google.android.gms:play-services-location:21.0.1")

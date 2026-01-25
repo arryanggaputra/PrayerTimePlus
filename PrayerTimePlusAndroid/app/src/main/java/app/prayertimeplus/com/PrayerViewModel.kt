@@ -37,7 +37,7 @@ class PrayerViewModel(application: Application) : AndroidViewModel(application) 
     private val _errorMessage = MutableStateFlow<String?>(null)
     val errorMessage: StateFlow<String?> = _errorMessage.asStateFlow()
 
-    // Hijri date (readable string) provided by Aladhan gToH API
+    // Hijri date (readable string) - currently not calculated offline
     private val _hijriDate = MutableStateFlow<String?>(null)
     val hijriDate: StateFlow<String?> = _hijriDate.asStateFlow()
 
@@ -101,8 +101,12 @@ class PrayerViewModel(application: Application) : AndroidViewModel(application) 
         // Check if we have saved location from previous session
         val savedCity = PrayerPreferences.getCity(getApplication())
         val useGps = PrayerPreferences.useGps(getApplication())
+        
+        Log.i("PrayerViewModel", "INIT: savedCity=$savedCity, useGps=$useGps")
+        Log.i("PrayerViewModel", "INIT: lat=${PrayerPreferences.getLatitude(getApplication())}, lon=${PrayerPreferences.getLongitude(getApplication())}")
 
         if (useGps) {
+            Log.i("PrayerViewModel", "INIT: GPS is ON - using saved GPS coordinates")
             // We have GPS location saved from before
             val lat = PrayerPreferences.getLatitude(getApplication())
             val lon = PrayerPreferences.getLongitude(getApplication())
@@ -115,20 +119,26 @@ class PrayerViewModel(application: Application) : AndroidViewModel(application) 
                 hasLocationBeenFetched = true
                 fetchPrayersByCoordinates(lat, lon)
             } else {
+                Log.w("PrayerViewModel", "INIT: GPS coordinates are 0,0 - using default")
                 // GPS coordinates not valid, use default
                 setDefaultLocation()
             }
         } else {
-            // Use saved city/country - set default coordinates for Jakarta
+            Log.i("PrayerViewModel", "INIT: GPS is OFF - using saved manual location")
+            // Use saved manual location coordinates
+            val lat = PrayerPreferences.getLatitude(getApplication())
+            val lon = PrayerPreferences.getLongitude(getApplication())
             _locationText.value = "$savedCity, ${PrayerPreferences.getCountry(getApplication())}"
-            _latitude.value = -6.2088
-            _longitude.value = 106.8456
+            _latitude.value = lat
+            _longitude.value = lon
+            
+            Log.i("PrayerViewModel", "INIT: Manual location loaded - City: $savedCity, Lat: $lat, Lon: $lon")
+            Log.i("PrayerViewModel", "INIT: Location text displayed: ${_locationText.value}")
+            
             hasLocationBeenFetched = true
-            fetchPrayersByCity(savedCity, PrayerPreferences.getCountry(getApplication()))
+            fetchPrayersByCoordinates(lat, lon)
         }
 
-        // fetch today's Hijri date from Aladhan
-        fetchHijriForToday()
 
         // Init Theme
         val themeStr = PrayerPreferences.getAppTheme(getApplication())
@@ -203,88 +213,8 @@ class PrayerViewModel(application: Application) : AndroidViewModel(application) 
             // If no location data yet, try to fetch current location again
             fetchCurrentLocation()
         }
-        fetchHijriForToday()
     }
 
-    // Fetch Hijri date for today using Aladhan gToH API: https://api.aladhan.com/v1/gToH?date=DD-MM-YYYY
-    fun fetchHijriForToday() {
-        viewModelScope.launch {
-            try {
-                val now = Calendar.getInstance()
-                val day = now.get(Calendar.DAY_OF_MONTH)
-                val month = now.get(Calendar.MONTH) + 1
-                val year = now.get(Calendar.YEAR)
-                val dateStr = String.format(Locale.getDefault(), "%02d-%02d-%04d", day, month, year)
-                Log.i("PrayerViewModel", "Fetching Hijri for date: $dateStr")
-
-                val hijriText = withContext(Dispatchers.IO) {
-                    var conn: HttpURLConnection? = null
-                    try {
-                        val urlStr = "https://api.aladhan.com/v1/gToH/$dateStr"
-                        val url = URL(urlStr)
-                        conn = (url.openConnection() as HttpURLConnection).apply {
-                            requestMethod = "GET"
-                            connectTimeout = 5000
-                            readTimeout = 5000
-                        }
-                        conn.connect()
-                        val code = conn.responseCode
-                        Log.i("PrayerViewModel", "Aladhan gToH HTTP code: $code")
-
-                        if (code != 200) {
-                            Log.w("PrayerViewModel", "HTTP error $code for Hijri date")
-                            return@withContext null
-                        }
-
-                        val body = conn.inputStream.bufferedReader().use { it.readText() }
-                        val root = JSONObject(body)
-                        val code_str = root.optString("code")
-
-                        if (code_str != "200") {
-                            Log.w("PrayerViewModel", "API returned code: $code_str")
-                            return@withContext null
-                        }
-
-                        val data = root.optJSONObject("data")
-                        val hijriObj = data?.optJSONObject("hijri")
-
-                        if (hijriObj != null) {
-                            val hDay = hijriObj.optString("day")
-                            val hMonthObj = hijriObj.optJSONObject("month")
-                            val hMonthName = hMonthObj?.optString("en") ?: ""
-                            val hYear = hijriObj.optString("year")
-
-                            if (hDay.isNotEmpty() && hYear.isNotEmpty() && hMonthName.isNotEmpty()) {
-                                "$hDay $hMonthName $hYear AH"
-                            } else {
-                                null
-                            }
-                        } else {
-                            null
-                        }
-                    } catch (e: Exception) {
-                        Log.w("PrayerViewModel", "Failed to fetch Hijri date: ${e.message}")
-                        null
-                    } finally {
-                        try { conn?.disconnect() } catch (_: Exception) {}
-                    }
-                }
-
-                _hijriDate.value = hijriText
-                Log.i("PrayerViewModel", "Hijri date set to: $hijriText")
-                
-                // Save Hijri date to preferences for widget
-                cachedRawTimings?.let { 
-                     PrayerPreferences.savePrayerData(getApplication(), it, hijriText)
-                     WidgetUpdateHelper.updateWidgets(getApplication())
-                }
-
-            } catch (e: Exception) {
-                Log.e("PrayerViewModel", "Unhandled error fetching hijri", e)
-                _hijriDate.value = null
-            }
-        }
-    }
 
     private fun calculatePrayers(latitude: Double, longitude: Double) {
         viewModelScope.launch {

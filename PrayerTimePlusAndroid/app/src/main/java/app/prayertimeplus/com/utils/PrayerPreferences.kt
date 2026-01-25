@@ -24,15 +24,36 @@ object PrayerPreferences {
         }
     }
 
-    fun saveGpsLocation(context: Context, latitude: Double, longitude: Double, city: String, country: String) {
+    // Save manual location (GPS OFF)
+    fun saveManualLocation(context: Context, latitude: Double, longitude: Double, city: String, country: String) {
+        android.util.Log.i("PrayerPreferences", "saveManualLocation: $city, $country (lat=$latitude, lon=$longitude) - Setting GPS to FALSE")
         getPreferences(context).edit().apply {
             putFloat(KEY_LATITUDE, latitude.toFloat())
             putFloat(KEY_LONGITUDE, longitude.toFloat())
             putString(KEY_CITY, city)
             putString(KEY_COUNTRY, country)
-            putBoolean(KEY_USE_GPS, true)
+            putBoolean(KEY_USE_GPS, false) // Manual location, so GPS is OFF
             apply()
         }
+        android.util.Log.i("PrayerPreferences", "saveManualLocation: Saved. GPS setting is now: ${useGps(context)}")
+        // Trigger widget update which will recalculate prayer times
+        WidgetUpdateHelper.updateWidgets(context)
+    }
+    
+    // Save GPS location (GPS ON)
+    fun saveGpsLocation(context: Context, latitude: Double, longitude: Double, city: String, country: String) {
+        android.util.Log.i("PrayerPreferences", "saveGpsLocation: $city, $country (lat=$latitude, lon=$longitude) - Setting GPS to TRUE")
+        getPreferences(context).edit().apply {
+            putFloat(KEY_LATITUDE, latitude.toFloat())
+            putFloat(KEY_LONGITUDE, longitude.toFloat())
+            putString(KEY_CITY, city)
+            putString(KEY_COUNTRY, country)
+            putBoolean(KEY_USE_GPS, true) // GPS location, so GPS stays ON
+            apply()
+        }
+        android.util.Log.i("PrayerPreferences", "saveGpsLocation: Saved. GPS setting is now: ${useGps(context)}")
+        // Trigger widget update which will recalculate prayer times
+        WidgetUpdateHelper.updateWidgets(context)
     }
 
     fun getCity(context: Context): String {
@@ -54,6 +75,11 @@ object PrayerPreferences {
     fun useGps(context: Context): Boolean {
         return getPreferences(context).getBoolean(KEY_USE_GPS, false)
     }
+    
+    fun saveUseGps(context: Context, enabled: Boolean) {
+        getPreferences(context).edit().putBoolean(KEY_USE_GPS, enabled).apply()
+    }
+    
     private const val KEY_ADZAN_ENABLED = "adzan_enabled"
     private const val KEY_NOTIF_PREFIX = "notif_"
     private const val KEY_CORRECTION_PREFIX = "correction_"
@@ -161,5 +187,44 @@ object PrayerPreferences {
         WidgetUpdateHelper.updateWidgets(context)
     }
 
-}
+    // Prayer Tracker
+    private const val KEY_PRAYER_LOGS = "prayer_logs"
+    private const val KEY_PRAYER_TRACKER_ENABLED = "prayer_tracker_enabled"
+    private const val KEY_COACH_MARK_SHOWN = "prayer_tracker_coach_mark_shown"
 
+    fun getPrayerLogs(context: Context): String {
+        return getPreferences(context).getString(KEY_PRAYER_LOGS, "") ?: ""
+    }
+
+    fun savePrayerLogs(context: Context, jsonString: String) {
+        getPreferences(context).edit().putString(KEY_PRAYER_LOGS, jsonString).apply()
+    }
+
+    fun isPrayerTrackerEnabled(context: Context): Boolean {
+        return getPreferences(context).getBoolean(KEY_PRAYER_TRACKER_ENABLED, false)
+    }
+
+    fun savePrayerTrackerEnabled(context: Context, enabled: Boolean) {
+        getPreferences(context).edit().putBoolean(KEY_PRAYER_TRACKER_ENABLED, enabled).apply()
+    }
+
+    fun isCoachMarkShown(context: Context): Boolean {
+        return getPreferences(context).getBoolean(KEY_COACH_MARK_SHOWN, false)
+    }
+
+    fun saveCoachMarkShown(context: Context, shown: Boolean) {
+        getPreferences(context).edit().putBoolean(KEY_COACH_MARK_SHOWN, shown).apply()
+    }
+
+    // Aliases for notification settings views
+
+    // Aliases for notification settings views
+    fun isAdzanEnabled(context: Context): Boolean = isAdzanSoundEnabled(context)
+    fun setAdzanEnabled(context: Context, enabled: Boolean) = saveAdzanSoundEnabled(context, enabled)
+    
+    fun isPrayerNotificationEnabled(context: Context, prayerName: String): Boolean = getNotificationEnabled(context, prayerName)
+    fun setPrayerNotificationEnabled(context: Context, prayerName: String, enabled: Boolean) = saveNotificationEnabled(context, prayerName, enabled)
+    
+    fun getPrayerCorrection(context: Context, prayerName: String): Int = getCorrection(context, prayerName)
+    fun savePrayerCorrection(context: Context, prayerName: String, minutes: Int) = saveCorrection(context, prayerName, minutes)
+}
