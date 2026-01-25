@@ -160,4 +160,12 @@ class PrayerPreferences {
     static func isCoachMarkShown() -> Bool {
         return sharedDefaults.bool(forKey: "prayer_tracker_coach_mark_shown")
     }
+    // MARK: - Onboarding
+    static func saveOnboardingCompleted(_ completed: Bool) {
+        sharedDefaults.set(completed, forKey: "onboarding_completed")
+    }
+    
+    static func isOnboardingCompleted() -> Bool {
+        return sharedDefaults.bool(forKey: "onboarding_completed")
+    }
 }

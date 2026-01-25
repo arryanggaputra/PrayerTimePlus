@@ -11,6 +11,7 @@ import SwiftUI
 struct prayertimeplusApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
     @State private var showSplash = true
+    @State private var isOnboardingCompleted = PrayerPreferences.isOnboardingCompleted()
     
     var body: some Scene {
         WindowGroup {
@@ -24,7 +25,15 @@ struct prayertimeplusApp: App {
                         }
                     }
             } else {
-                ContentView()
+                if !isOnboardingCompleted {
+                    OnboardingView {
+                        withAnimation {
+                            isOnboardingCompleted = true
+                        }
+                    }
+                } else {
+                    ContentView()
+                }
             }
         }
     }
