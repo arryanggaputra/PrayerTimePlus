@@ -37,6 +37,9 @@ import app.prayertimeplus.com.utils.CalculationMethod
 import app.prayertimeplus.com.utils.PrayerPreferences
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+
 
 @OptIn(ExperimentalFoundationApi::class, ExperimentalAnimationApi::class)
 @Composable
@@ -256,21 +259,12 @@ fun CalculationMethodPage(
     onFinish: () -> Unit
 ) {
     var selected by remember { mutableStateOf(initialMethod) }
-    // Top 5 common methods usually
-    val commonMethods = listOf(
-        CalculationMethod.MWL,
-        CalculationMethod.ISNA,
-        CalculationMethod.EGYPT,
-        CalculationMethod.MAKKAH,
-        CalculationMethod.KARACHI,
-        CalculationMethod.INDONESIA,
-        CalculationMethod.TURKEY
-    )
+    val methods = CalculationMethod.values().toList()
 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(32.dp),
+            .padding(horizontal = 32.dp, vertical = 32.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Spacer(modifier = Modifier.height(40.dp))
@@ -290,42 +284,18 @@ fun CalculationMethodPage(
             color = Color.Gray
         )
         
-        Spacer(modifier = Modifier.height(24.dp))
+        Spacer(modifier = Modifier.height(16.dp))
         
-        // List
-        Column(
-            modifier = Modifier.weight(1f).fillMaxWidth()
-        ) {
-            commonMethods.forEach { method ->
-                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 4.dp)
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(if (selected == method) MaterialTheme.colorScheme.primary.copy(alpha = 0.1f) else Color.Transparent)
-                        .selectable(selected = (selected == method), onClick = { 
-                            selected = method 
-                            onMethodSelected(method)
-                        })
-                        .padding(12.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = method.displayName,
-                        modifier = Modifier.weight(1f),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = if (selected == method) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
-                    )
-                    if (selected == method) {
-                        Icon(
-                            imageVector = Icons.Default.Check,
-                            contentDescription = "Selected",
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
+        // List - Using LazyColumn for scrolling
+        // List - Reusing shared component
+        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+            app.prayertimeplus.com.ui.components.CalculationMethodList(
+                selectedMethod = selected,
+                onMethodSelected = { method ->
+                    selected = method
+                    onMethodSelected(method)
                 }
-            }
+            )
         }
         
         Button(
