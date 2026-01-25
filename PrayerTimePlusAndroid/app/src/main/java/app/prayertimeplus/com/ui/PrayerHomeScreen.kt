@@ -20,6 +20,7 @@ import androidx.compose.material.icons.filled.NightsStay
 import androidx.compose.material.icons.filled.WbTwilight
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.NearMe
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -39,11 +40,9 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-// AmiriFont import removed
 import java.text.SimpleDateFormat
 import java.util.*
 import kotlinx.coroutines.delay
-
 
 // Model
 data class PrayerItem(
@@ -62,9 +61,9 @@ fun PrayerHomeScreen(
     onRetry: () -> Unit = {},
     hijriDate: String? = null,
     calculationMethodName: String = "",
-    onLocationClick: () -> Unit = {}
+    onLocationClick: () -> Unit = {},
+    onCalculationMethodClick: () -> Unit = {}
 ) {
-
     // Use colors from the Material theme so the UI stays consistent with the forced light theme
     val colors = MaterialTheme.colorScheme
     val appBackground = colors.background
@@ -80,13 +79,18 @@ fun PrayerHomeScreen(
     }
 
     val nowMinutes = now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE)
-    
-    // LOG: Show what location is being displayed
-    android.util.Log.i("HomeScreen", "HOME: locationText=$locationText, prayers=${prayers.size}")
 
     fun timeToMinutes(t: String): Int {
         val parts = t.split(':')
         return (parts.getOrNull(0)?.toIntOrNull() ?: 0) * 60 + (parts.getOrNull(1)?.toIntOrNull() ?: 0)
+    }
+    
+    // LOG: Show what location is being displayed
+    val context = androidx.compose.ui.platform.LocalContext.current
+    LaunchedEffect(locationText, prayers.size) {
+        android.util.Log.i("HomeScreen", "HOME: locationText=$locationText, prayers=${prayers.size}")
+        android.util.Log.i("HomeScreen", "HOME: Preferences - City: ${app.prayertimeplus.com.utils.PrayerPreferences.getCity(context)}")
+        android.util.Log.i("HomeScreen", "HOME: Preferences - Country: ${app.prayertimeplus.com.utils.PrayerPreferences.getCountry(context)}")
     }
 
     // If we have no prayers yet (loading / network failure), show a safe fallback UI
@@ -160,7 +164,7 @@ fun PrayerHomeScreen(
                             color = onPrimary,
                             fontFamily = FontFamily.Serif,
                             fontWeight = FontWeight.Bold,
-                            fontSize = 48.sp  // You can now change this size freely!
+                            fontSize = 48.sp
                         )
                         Spacer(modifier = Modifier.height(8.dp))
                         Text(text = "Next: —", color = onPrimary.copy(alpha = 0.75f), fontSize = 12.sp)
@@ -191,7 +195,6 @@ fun PrayerHomeScreen(
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Text(text = "Failed to load prayer times", style = MaterialTheme.typography.titleSmall)
                             Spacer(modifier = Modifier.height(8.dp))
-                            // `errorMessage` is non-null and non-blank inside this branch
                             Text(text = errorMessage, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                             Spacer(modifier = Modifier.height(12.dp))
                             androidx.compose.material3.Button(onClick = onRetry) {
@@ -214,6 +217,8 @@ fun PrayerHomeScreen(
         }
         return
     }
+
+    // --- PREMIUM UI (Populated State) ---
 
     // safe: prayers is not empty here
     val nextIndex = prayers.indexOfFirst { timeToMinutes(it.timeText) > nowMinutes }.let { if (it == -1) 0 else it }
@@ -292,17 +297,17 @@ fun PrayerHomeScreen(
                     }
                 }
 
-                    Column(modifier = Modifier.fillMaxWidth().weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                        Text(text = "Current Time", color = onPrimary.copy(alpha = 0.9f), style = MaterialTheme.typography.bodyMedium)
-                        Text(
-                            text = SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(now.time),
-                            color = onPrimary,
-                            fontFamily = FontFamily.Serif,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 48.sp  // You can now change this size freely!
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Text(text = "Next: ${nextPrayer.name.replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale.getDefault()) else it.toString() }}", color = onPrimary.copy(alpha = 0.75f), fontSize = 12.sp)
+                Column(modifier = Modifier.fillMaxWidth().weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                    Text(text = "Current Time", color = onPrimary.copy(alpha = 0.9f), style = MaterialTheme.typography.bodyMedium)
+                    Text(
+                        text = SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(now.time),
+                        color = onPrimary,
+                        fontFamily = FontFamily.Serif,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 48.sp
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(text = "Next: ${nextPrayer.name.replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale.getDefault()) else it.toString() }}", color = onPrimary.copy(alpha = 0.75f), fontSize = 12.sp)
                     Surface(color = onPrimary.copy(alpha = 0.15f), shape = RoundedCornerShape(8.dp)) {
                         Text(text = countdownText, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp), color = onPrimary, fontFamily = FontFamily.Serif, style = MaterialTheme.typography.bodyMedium)
                     }
@@ -344,8 +349,44 @@ fun PrayerHomeScreen(
                 }
             }
 
+            // Calculation Method Hint
+            CalculationMethodHint(
+                methodName = calculationMethodName,
+                onClick = onCalculationMethodClick
+            )
 
             Spacer(modifier = Modifier.weight(1f))
+        }
+    }
+}
+
+@Composable
+fun CalculationMethodHint(
+    methodName: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    if (methodName.isNotEmpty()) {
+        Row(
+            modifier = modifier
+                .fillMaxWidth()
+                .clickable { onClick() }
+                .padding(horizontal = 4.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                imageVector = Icons.Default.Info,
+                contentDescription = "Calculation Method",
+                tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f),
+                modifier = Modifier.size(14.dp)
+            )
+            Spacer(modifier = Modifier.width(6.dp))
+            Text(
+                text = "Method: $methodName",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f),
+                fontSize = 11.sp
+            )
         }
     }
 }

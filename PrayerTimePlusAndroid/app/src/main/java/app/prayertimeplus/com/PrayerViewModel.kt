@@ -160,6 +160,14 @@ class PrayerViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun fetchCurrentLocation() {
+        // CRITICAL FIX: If GPS is disabled in preferences, DO NOT fetch GPS location!
+        // This prevents overwriting the manual location with "Default Jakarta" when GPS permission is missing.
+        val useGps = PrayerPreferences.useGps(getApplication())
+        if (!useGps) {
+            Log.w("PrayerViewModel", "fetchCurrentLocation called but useGps is FALSE. Aborting GPS fetch to preserve manual location.")
+            return
+        }
+
         viewModelScope.launch {
             // Show loading state
             _locationText.value = "Getting your location..."
