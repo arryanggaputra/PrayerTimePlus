@@ -249,11 +249,16 @@ fun PrayerHomeScreen(
 
 
 
-    Box(
+    BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
             .background(Color.Yellow)
     ) {
+        val maxHeight = maxHeight
+        val headerHeight = maxHeight * 0.4f
+        // We want the bottom panel to take 60% of screen height + 20dp overlap
+        // It will be aligned to BottomCenter so it goes all the way down
+        val bottomPanelHeight = (maxHeight * 0.6f) + 20.dp
 
         /* =======================
          * HEADER (TOP GRADIENT)
@@ -261,7 +266,7 @@ fun PrayerHomeScreen(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .fillMaxHeight(0.40f) // ❗ FIXED HEIGHT, BUKAN weight
+                .height(headerHeight)
                 .align(Alignment.TopCenter)
                 .background(
                     brush = Brush.linearGradient(
@@ -382,9 +387,8 @@ fun PrayerHomeScreen(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .fillMaxHeight(0.60f)
+                .height(bottomPanelHeight)
                 .align(Alignment.BottomCenter)
-                .offset(y = (-20).dp) // ✅ SEKARANG BARU BERFUNGSI
         ) {
 
             // 🔹 Background FULL HEIGHT
@@ -392,7 +396,7 @@ fun PrayerHomeScreen(
                 modifier = Modifier
                     .matchParentSize()
                     .background(
-                        Color.Blue,
+                        appBackground,
                         shape = RoundedCornerShape(
                             topStart = 24.dp,
                             topEnd = 24.dp
@@ -407,7 +411,7 @@ fun PrayerHomeScreen(
                     .padding(
                         start = 20.dp,
                         end = 20.dp,
-                        top = 20.dp,
+                        top = 20.dp, // Content starts after the curve
                         bottom = 10.dp
                     )
             ) {
