@@ -4,6 +4,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -48,7 +50,6 @@ fun PrayerCorrectionsView(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(100.dp)
                 .background(
                     brush = Brush.horizontalGradient(
                         colors = listOf(colors.primary, colors.secondary)
@@ -57,9 +58,10 @@ fun PrayerCorrectionsView(
         ) {
             Row(
                 modifier = Modifier
-                    .fillMaxSize()
+                    .fillMaxWidth()
                     .statusBarsPadding()
-                    .padding(horizontal = 20.dp),
+                    .height(56.dp)
+                    .padding(horizontal = 16.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 IconButton(onClick = onBack) {
@@ -74,7 +76,7 @@ fun PrayerCorrectionsView(
                 
                 Text(
                     text = "Prayer Time Corrections",
-                    style = MaterialTheme.typography.headlineSmall,
+                    style = MaterialTheme.typography.titleLarge,
                     color = Color.White,
                     fontWeight = FontWeight.Bold
                 )
@@ -88,7 +90,7 @@ fun PrayerCorrectionsView(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(20.dp)
+                .padding(16.dp)
                 .padding(top = 10.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
@@ -111,7 +113,7 @@ fun PrayerCorrectionsView(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(16.dp),
+                                .padding(horizontal = 16.dp, vertical = 12.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
@@ -132,22 +134,27 @@ fun PrayerCorrectionsView(
                                         val newValue = (current - 1).coerceIn(-30, 30)
                                         correctionStates[prayer]?.value = newValue
                                         PrayerPreferences.savePrayerCorrection(context, prayer, newValue)
-                                    }
+                                    },
+                                    modifier = Modifier
+                                        .size(28.dp)
+                                        .clip(CircleShape)
+                                        .background(Color.Gray.copy(alpha = 0.1f))
                                 ) {
                                     Icon(
                                         imageVector = Icons.Default.Remove,
                                         contentDescription = "Decrease",
-                                        tint = colors.primary
+                                        tint = colors.primary,
+                                        modifier = Modifier.size(14.dp)
                                     )
                                 }
                                 
                                 // Value display
                                 Text(
                                     text = "${correctionStates[prayer]?.value ?: 0} min",
-                                    fontSize = 16.sp,
+                                    fontSize = 14.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = colors.primary,
-                                    modifier = Modifier.widthIn(min = 60.dp)
+                                    modifier = Modifier.widthIn(min = 50.dp)
                                 )
                                 
                                 // Plus button
@@ -157,12 +164,17 @@ fun PrayerCorrectionsView(
                                         val newValue = (current + 1).coerceIn(-30, 30)
                                         correctionStates[prayer]?.value = newValue
                                         PrayerPreferences.savePrayerCorrection(context, prayer, newValue)
-                                    }
+                                    },
+                                    modifier = Modifier
+                                        .size(28.dp)
+                                        .clip(CircleShape)
+                                        .background(Color.Gray.copy(alpha = 0.1f))
                                 ) {
                                     Icon(
                                         imageVector = Icons.Default.Add,
                                         contentDescription = "Increase",
-                                        tint = colors.primary
+                                        tint = colors.primary,
+                                        modifier = Modifier.size(14.dp)
                                     )
                                 }
                             }

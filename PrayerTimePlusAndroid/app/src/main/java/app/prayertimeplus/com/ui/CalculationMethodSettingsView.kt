@@ -53,7 +53,6 @@ fun CalculationMethodSettingsView(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(80.dp)
                 .background(
                     brush = Brush.horizontalGradient(
                         colors = listOf(colors.primary, colors.secondary)
@@ -62,8 +61,9 @@ fun CalculationMethodSettingsView(
         ) {
             Box(
                 modifier = Modifier
-                    .fillMaxSize()
+                    .fillMaxWidth()
                     .statusBarsPadding()
+                    .height(56.dp)
                     .padding(horizontal = 16.dp),
                 contentAlignment = Alignment.CenterStart
             ) {
@@ -77,7 +77,7 @@ fun CalculationMethodSettingsView(
                     }
                     Text(
                         text = "Calculation Method",
-                        style = MaterialTheme.typography.headlineSmall,
+                        style = MaterialTheme.typography.titleLarge,
                         color = colors.onPrimary,
                         fontWeight = FontWeight.Bold
                     )
@@ -171,7 +171,7 @@ private fun JuristicRow(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .padding(16.dp),
+            .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(

@@ -48,7 +48,6 @@ fun SettingsScreen(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(80.dp) // Match MainScreen header roughly
                 .background(
                     brush = Brush.horizontalGradient(
                         colors = listOf(colors.primary, colors.secondary)
@@ -57,14 +56,15 @@ fun SettingsScreen(
         ) {
             Box(
                 modifier = Modifier
-                    .fillMaxSize()
+                    .fillMaxWidth()
                     .statusBarsPadding()
-                    .padding(horizontal = 20.dp),
+                    .height(56.dp)
+                    .padding(horizontal = 16.dp),
                 contentAlignment = Alignment.CenterStart
             ) {
                 Text(
                     text = "Settings",
-                    style = MaterialTheme.typography.headlineSmall,
+                    style = MaterialTheme.typography.titleLarge,
                     color = colors.onPrimary,
                     fontWeight = FontWeight.Bold
                 )
@@ -74,8 +74,8 @@ fun SettingsScreen(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(24.dp)
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             // Calculation Configuration Section
             SettingsSection(title = "Calculation Method") {
@@ -313,7 +313,7 @@ fun CalculationMethodRow(title: String, isJuristic: Boolean) {
         modifier = Modifier
             .fillMaxWidth()
             .clickable { showDialog = true }
-            .padding(horizontal = 16.dp, vertical = 16.dp),
+            .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
@@ -345,7 +345,7 @@ fun SettingsSection(title: String?, content: @Composable () -> Unit) {
                 text = title,
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(bottom = 12.dp, start = 4.dp)
+                modifier = Modifier.padding(bottom = 8.dp, start = 4.dp)
             )
         }
         Surface(
@@ -368,7 +368,7 @@ fun NotificationSettingRow(name: String) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
@@ -402,7 +402,7 @@ fun CorrectionRow(name: String) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
@@ -426,14 +426,14 @@ fun CorrectionRow(name: String) {
                     }
                 },
                 modifier = Modifier
-                    .size(32.dp)
+                    .size(28.dp)
                     .clip(CircleShape)
                     .background(Color.Gray.copy(alpha = 0.1f))
             ) {
                 Icon(
                     imageVector = Icons.Default.Remove,
                     contentDescription = "Decrease",
-                    modifier = Modifier.size(16.dp),
+                    modifier = Modifier.size(14.dp),
                     tint = Color.Black.copy(alpha = 0.7f)
                 )
             }
@@ -457,14 +457,14 @@ fun CorrectionRow(name: String) {
                     }
                 },
                 modifier = Modifier
-                    .size(32.dp)
+                    .size(28.dp)
                     .clip(CircleShape)
                     .background(Color.Gray.copy(alpha = 0.1f))
             ) {
                 Icon(
                     imageVector = Icons.Default.Add,
                     contentDescription = "Increase",
-                    modifier = Modifier.size(16.dp),
+                    modifier = Modifier.size(14.dp),
                     tint = Color.Black.copy(alpha = 0.7f)
                 )
             }

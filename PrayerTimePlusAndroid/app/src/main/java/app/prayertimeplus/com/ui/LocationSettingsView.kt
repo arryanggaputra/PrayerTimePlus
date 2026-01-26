@@ -64,7 +64,6 @@ fun LocationSettingsView(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(100.dp)
                 .background(
                     brush = Brush.horizontalGradient(
                         colors = listOf(colors.primary, colors.secondary)
@@ -73,9 +72,10 @@ fun LocationSettingsView(
         ) {
             Row(
                 modifier = Modifier
-                    .fillMaxSize()
+                    .fillMaxWidth()
                     .statusBarsPadding()
-                    .padding(horizontal = 20.dp),
+                    .height(56.dp)
+                    .padding(horizontal = 16.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 IconButton(onClick = onBack) {
@@ -90,7 +90,7 @@ fun LocationSettingsView(
                 
                 Text(
                     text = "Location",
-                    style = MaterialTheme.typography.headlineSmall,
+                    style = MaterialTheme.typography.titleLarge,
                     color = Color.White,
                     fontWeight = FontWeight.Bold
                 )
@@ -106,7 +106,7 @@ fun LocationSettingsView(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(20.dp)
+                .padding(16.dp)
                 .padding(top = 10.dp)
         ) {
             Surface(
@@ -120,7 +120,7 @@ fun LocationSettingsView(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(16.dp),
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
@@ -148,7 +148,7 @@ fun LocationSettingsView(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(16.dp),
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
@@ -178,7 +178,7 @@ fun LocationSettingsView(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clickable { onManualLocationClick() }
-                                .padding(16.dp),
+                                .padding(horizontal = 16.dp, vertical = 12.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(

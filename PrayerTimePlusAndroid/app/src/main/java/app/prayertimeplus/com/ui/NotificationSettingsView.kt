@@ -50,7 +50,6 @@ fun NotificationSettingsView(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(100.dp)
                 .background(
                     brush = Brush.horizontalGradient(
                         colors = listOf(colors.primary, colors.secondary)
@@ -59,9 +58,10 @@ fun NotificationSettingsView(
         ) {
             Row(
                 modifier = Modifier
-                    .fillMaxSize()
+                    .fillMaxWidth()
                     .statusBarsPadding()
-                    .padding(horizontal = 20.dp),
+                    .height(56.dp)
+                    .padding(horizontal = 16.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 IconButton(onClick = onBack) {
@@ -76,7 +76,7 @@ fun NotificationSettingsView(
                 
                 Text(
                     text = "Prayer Notifications",
-                    style = MaterialTheme.typography.headlineSmall,
+                    style = MaterialTheme.typography.titleLarge,
                     color = Color.White,
                     fontWeight = FontWeight.Bold
                 )
@@ -90,7 +90,7 @@ fun NotificationSettingsView(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(20.dp)
+                .padding(16.dp)
                 .padding(top = 10.dp),
             verticalArrangement = Arrangement.spacedBy(20.dp)
         ) {
@@ -104,7 +104,7 @@ fun NotificationSettingsView(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(16.dp),
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
@@ -145,7 +145,7 @@ fun NotificationSettingsView(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(16.dp),
+                                .padding(horizontal = 16.dp, vertical = 12.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
