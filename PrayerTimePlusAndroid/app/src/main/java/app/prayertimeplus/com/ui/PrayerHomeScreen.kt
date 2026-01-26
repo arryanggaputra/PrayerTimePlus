@@ -247,53 +247,69 @@ fun PrayerHomeScreen(
     val s = ((diffMs / 1000) % 60).toInt()
     val countdownText = String.format(Locale.getDefault(), "%02d:%02d:%02d", h, m, s)
 
-    Column(modifier = modifier.fillMaxSize().background(appBackground)) {
-        // Header with new theme colors
+
+
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(Color.Yellow)
+    ) {
+
+        /* =======================
+         * HEADER (TOP GRADIENT)
+         * ======================= */
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .weight(0.40f) // Matches iOS generally
-                .background(brush = Brush.linearGradient(colors = listOf(colors.primary, colors.secondary)))
+                .fillMaxHeight(0.40f) // ❗ FIXED HEIGHT, BUKAN weight
+                .align(Alignment.TopCenter)
+                .background(
+                    brush = Brush.linearGradient(
+                        colors = listOf(colors.primary, colors.secondary)
+                    )
+                )
                 .statusBarsPadding()
                 .padding(horizontal = 20.dp, vertical = 20.dp)
         ) {
             Column(modifier = Modifier.fillMaxSize()) {
-                // Top Row: Date & Location (iOS Style)
+
+                // --- Top Row
                 Row(
-                    modifier = Modifier.fillMaxWidth(), 
-                    horizontalArrangement = Arrangement.SpaceBetween, 
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.Top
                 ) {
-                    // Date Section
                     Column {
-                        val dateFmt = SimpleDateFormat("EEEE, d MMM", Locale.getDefault())
+                        val dateFmt =
+                            SimpleDateFormat("EEEE, d MMM", Locale.getDefault())
                         Text(
-                            text = dateFmt.format(now.time).uppercase(Locale.getDefault()),
+                            text = dateFmt.format(now.time)
+                                .uppercase(Locale.getDefault()),
                             color = onPrimary.copy(alpha = 0.85f),
                             fontSize = 12.sp,
-                            fontWeight = FontWeight.Medium,
-                            lineHeight = 14.sp
+                            fontWeight = FontWeight.Medium
                         )
                         Text(
                             text = hijriDate ?: "—",
                             color = onPrimary.copy(alpha = 0.65f),
-                            fontSize = 11.sp,
-                            modifier = Modifier.offset(y = (-2).dp)
+                            fontSize = 11.sp
                         )
                     }
 
-                    // Location Button (iOS Style: Translucent Pill)
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
-                            .background(Color.White.copy(alpha = 0.1f), RoundedCornerShape(12.dp))
+                            .background(
+                                Color.White.copy(alpha = 0.12f),
+                                RoundedCornerShape(12.dp)
+                            )
                             .padding(horizontal = 8.dp, vertical = 4.dp)
-                            .widthIn(max = 160.dp) // Slightly wider for iOS feel
+                            .widthIn(max = 160.dp)
                             .clickable { onLocationClick() }
                     ) {
                         Icon(
                             imageVector = Icons.Filled.LocationOn,
-                            contentDescription = "Location",
+                            contentDescription = null,
                             tint = onPrimary.copy(alpha = 0.8f),
                             modifier = Modifier.size(12.dp)
                         )
@@ -304,82 +320,144 @@ fun PrayerHomeScreen(
                             fontSize = 12.sp,
                             maxLines = 1,
                             modifier = Modifier.basicMarquee(
-                                iterations = Int.MAX_VALUE,
-                                delayMillis = 2000,
-                                initialDelayMillis = 2000
+                                iterations = Int.MAX_VALUE
                             )
                         )
                     }
                 }
 
-                // Center Content
+                // --- Center Content
                 Column(
-                    modifier = Modifier.fillMaxWidth().weight(1f), 
-                    horizontalAlignment = Alignment.CenterHorizontally, 
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
+                    horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center
                 ) {
-                    Text(text = "Current Time", color = onPrimary.copy(alpha = 0.9f), style = MaterialTheme.typography.bodyMedium)
                     Text(
-                        text = SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(now.time),
-                        color = onPrimary,
-                        fontFamily = FontFamily.Serif,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 48.sp
+                        text = "Current Time",
+                        color = onPrimary.copy(alpha = 0.9f)
                     )
+
+                    Text(
+                        text = SimpleDateFormat(
+                            "HH:mm:ss",
+                            Locale.getDefault()
+                        ).format(now.time),
+                        color = onPrimary,
+                        fontSize = 48.sp,
+                        fontWeight = FontWeight.Bold,
+                        fontFamily = FontFamily.Serif
+                    )
+
                     Spacer(modifier = Modifier.height(8.dp))
-                    Text(text = "Next: ${nextPrayer.name.replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale.getDefault()) else it.toString() }}", color = onPrimary.copy(alpha = 0.75f), fontSize = 12.sp)
-                    Surface(color = onPrimary.copy(alpha = 0.15f), shape = RoundedCornerShape(8.dp)) {
-                        Text(text = countdownText, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp), color = onPrimary, fontFamily = FontFamily.Serif, style = MaterialTheme.typography.bodyMedium)
+
+                    Text(
+                        text = "Next: ${nextPrayer.name}",
+                        color = onPrimary.copy(alpha = 0.75f),
+                        fontSize = 12.sp
+                    )
+
+                    Surface(
+                        color = onPrimary.copy(alpha = 0.15f),
+                        shape = RoundedCornerShape(8.dp)
+                    ) {
+                        Text(
+                            text = countdownText,
+                            modifier = Modifier.padding(
+                                horizontal = 6.dp,
+                                vertical = 2.dp
+                            ),
+                            color = onPrimary,
+                            fontFamily = FontFamily.Serif
+                        )
                     }
                 }
             }
         }
 
-        // List panel with Overlap (iOS Style)
-        Column(modifier = Modifier
-            .fillMaxWidth()
-            .weight(0.6f)
-            .offset(y = (-20).dp)
-            .background(appBackground, shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
-            .padding(horizontal = 20.dp, vertical = 20.dp) // Match iOS padding
+        /* =======================
+         * BOTTOM PANEL (BLUE)
+         * ======================= */
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .fillMaxHeight(0.60f)
+                .align(Alignment.BottomCenter)
+                .offset(y = (-20).dp) // ✅ SEKARANG BARU BERFUNGSI
         ) {
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), userScrollEnabled = true) {
-                // 1. Calculation Method Hint (Inside the list, iOS style)
-                item {
-                    CalculationMethodHint(
-                        methodName = calculationMethodName,
-                        onClick = onCalculationMethodClick
+
+            // 🔹 Background FULL HEIGHT
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .background(
+                        Color.Blue,
+                        shape = RoundedCornerShape(
+                            topStart = 24.dp,
+                            topEnd = 24.dp
+                        )
                     )
-                }
+            )
 
-                // 2. Hint Text
-                item {
-                    Text(
-                        text = "For precise prayer times, please select the calculation method that matches your local standard.",
-                        fontSize = 11.sp,
-                        lineHeight = 10.sp,
-                        color = Color.Gray,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(bottom = 12.dp)
+            // 🔹 Content
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(
+                        start = 20.dp,
+                        end = 20.dp,
+                        top = 20.dp,
+                        bottom = 10.dp
                     )
-                }
+            ) {
+                LazyColumn(
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
 
-                // 3. Prayer Rows
-                itemsIndexed(prayers) { index, p ->
-                    val pMinutes = timeToMinutes(p.timeText)
-                    val isNext = p.name == nextPrayer.name
-                    val foundIndex = prayers.indexOfLast { timeToMinutes(it.timeText) <= nowMinutes }
-                    val currentPrayerIndex = if (foundIndex == -1) prayers.lastIndex else foundIndex
-                    val isCurrent = currentPrayerIndex >= 0 && index == currentPrayerIndex
-                    val isPast = if (foundIndex == -1) false else (pMinutes < nowMinutes && !isCurrent)
+                    item {
+                        CalculationMethodHint(
+                            methodName = calculationMethodName,
+                            onClick = onCalculationMethodClick
+                        )
+                    }
 
-                    PrayerRow(prayer = p, isNext = isNext, isPast = isPast, isCurrent = isCurrent)
+                    item {
+                        Text(
+                            text = "For precise prayer times, please select the calculation method that matches your local standard.",
+                            fontSize = 11.sp,
+                            lineHeight = 11.sp,
+                            color = Color.Gray,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(bottom = 12.dp)
+                        )
+                    }
+
+                    itemsIndexed(prayers) { index, p ->
+                        val pMinutes = timeToMinutes(p.timeText)
+                        val foundIndex =
+                            prayers.indexOfLast {
+                                timeToMinutes(it.timeText) <= nowMinutes
+                            }
+                        val currentIndex =
+                            if (foundIndex == -1)
+                                prayers.lastIndex
+                            else foundIndex
+
+                        PrayerRow(
+                            prayer = p,
+                            isNext = p.name == nextPrayer.name,
+                            isCurrent = index == currentIndex,
+                            isPast = index < currentIndex
+                        )
+                    }
                 }
             }
         }
     }
+
 }
 
 @Composable
