@@ -60,9 +60,10 @@ class PrayerViewModel: ObservableObject {
                 self.timeNow = Date()
                 let newDate = Calendar.current.startOfDay(for: self.timeNow)
                 
-                // Reload completions if day changed
+                // Reload completions AND refresh prayers if day changed
                 if oldDate != newDate {
                     self.loadCompletionsForToday()
+                    self.fetchPrayers() // Refreshes calc + scheduling for next 10 days
                 }
             }
     }
@@ -122,23 +123,41 @@ class PrayerViewModel: ObservableObject {
         
         self.calculationMethodName = method.displayName
         
-        let rawMap = PrayerTimeCalculator.calculate(
-            latitude: latitude,
-            longitude: longitude,
-            date: Date(),
-            timeZone: self.timeZone,
-            method: method,
-            juristic: juristic
-        )
+        // Clear existing notifications once before scheduling new batch
+        NotificationManager.shared.clearAllNotifications()
         
-        let order = ["Fajr", "Sunrise", "Dhuhr", "Asr", "Maghrib", "Isha"]
-        let listItems = order.compactMap { name -> PrayerItem? in
-            guard let time = rawMap[name] else { return nil }
-            return PrayerItem(name: name, timeText: time)
+        // Schedule for next 10 days
+        // iOS Limit: 64 local notifications. 
+        // 6 prayers * 10 days = 60 notifications. Safe within limit.
+        for val in 0...9 {
+            guard let date = Calendar.current.date(byAdding: .day, value: val, to: Date()) else { continue }
+            
+            let rawMap = PrayerTimeCalculator.calculate(
+                latitude: latitude,
+                longitude: longitude,
+                date: date,
+                timeZone: self.timeZone,
+                method: method,
+                juristic: juristic
+            )
+            
+            let order = ["Fajr", "Sunrise", "Dhuhr", "Asr", "Maghrib", "Isha"]
+            let listItems = order.compactMap { name -> PrayerItem? in
+                guard let time = rawMap[name] else { return nil }
+                return PrayerItem(name: name, timeText: time)
+            }
+            
+            let correctedPrayers = applyCorrections(to: listItems)
+            
+            // Update UI State ONLY for today (val == 0)
+            if val == 0 {
+                self.prayers = correctedPrayers
+            }
+            
+            // Schedule notification for this specific date
+            // Remove city/country from locationText (it's formatted as "City, Country")
+            NotificationManager.shared.scheduleNotifications(prayers: correctedPrayers, locationName: self.locationText, for: date)
         }
-        
-        self.prayers = applyCorrections(to: listItems)
-        self.scheduleNotifications()
     }
 
     func fetchPrayers() {
@@ -210,8 +229,9 @@ class PrayerViewModel: ObservableObject {
     // Optimization: Add a refresh() that logic. But for now fetchPrayers is fine.
     
     func scheduleNotifications() {
-        // Remove city/country from locationText (it's formatted as "City, Country")
-        NotificationManager.shared.scheduleNotifications(prayers: self.prayers, locationName: self.locationText)
+        // Re-run calculation to schedule for all days (Today, Tomorrow, +2)
+        // This ensures consistent state if settings changed.
+        self.calculatePrayers()
     }
     
     // MARK: - Manual Location

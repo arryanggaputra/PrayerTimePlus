@@ -52,7 +52,7 @@ struct NotificationSettingsView: View {
                         // Prayer Toggles
                         VStack(spacing: 0) {
                             ForEach(Array(prayerNames.enumerated()), id: \.element) { index, name in
-                                NotificationSettingRow(name: name)
+                                NotificationSettingRow(name: name, viewModel: viewModel)
                                 
                                 if index < prayerNames.count - 1 {
                                     Divider()
@@ -64,121 +64,128 @@ struct NotificationSettingsView: View {
                         .cornerRadius(16)
                         .shadow(color: Color.black.opacity(0.05), radius: 10, x: 0, y: 2)
                         
-                        // Adzan Sound Toggle
-                        VStack(spacing: 0) {
-                            HStack {
-                                Text("Play Adzan Sound")
-                                    .font(.system(size: 16, weight: .medium))
-                                    .foregroundColor(.primary)
-                                
-                                Spacer()
-                                
-                                Toggle("", isOn: Binding(
-                                    get: { PrayerPreferences.isAdzanSoundEnabled() },
-                                    set: { newValue in
-                                        PrayerPreferences.saveAdzanSoundEnabled(newValue)
-                                        let impactMed = UIImpactFeedbackGenerator(style: .medium)
-                                        impactMed.impactOccurred()
-                                    }
-                                ))
-                                .labelsHidden()
-                            }
-                            .padding(16)
-                            
-                            Divider()
-                                .padding(.leading, 16)
-                                
-                            Text("If disabled, the default system notification sound will be used.")
-                                .font(.caption)
-                                .foregroundColor(.gray)
-                                .frame(maxWidth: .infinity, alignment: .leading)
+                            // Adzan Sound Toggle
+                            VStack(spacing: 0) {
+                                HStack {
+                                    Text("Play Adzan Sound")
+                                        .font(.system(size: 16, weight: .medium))
+                                        .foregroundColor(.primary)
+                                    
+                                    Spacer()
+                                    
+                                    Toggle("", isOn: Binding(
+                                        get: { PrayerPreferences.isAdzanSoundEnabled() },
+                                        set: { newValue in
+                                            PrayerPreferences.saveAdzanSoundEnabled(newValue)
+                                            let impactMed = UIImpactFeedbackGenerator(style: .medium)
+                                            impactMed.impactOccurred()
+                                            
+                                            // Reschedule to update sound
+                                            viewModel.scheduleNotifications()
+                                        }
+                                    ))
+                                    .labelsHidden()
+                                }
                                 .padding(16)
-                            
-                            if !isNotificationPermissionGranted {
+                                
                                 Divider()
                                     .padding(.leading, 16)
-                                
-                                Button(action: {
-                                    if let url = URL(string: UIApplication.openSettingsURLString) {
-                                        UIApplication.shared.open(url)
-                                    }
-                                }) {
-                                    Text("Notification permission is disabled. Tap here to enable in Settings.")
-                                        .font(.caption)
-                                        .fontWeight(.bold)
-                                        .foregroundColor(.red)
-                                        .frame(maxWidth: .infinity, alignment: .leading)
-                                        .padding(16)
-                                }
-                            }
-                            
-                            Divider()
-                                .padding(.leading, 16)
-                                
-                            Button(action: {
-                                NotificationManager.shared.testNotification()
-                                let impactMed = UIImpactFeedbackGenerator(style: .medium)
-                                impactMed.impactOccurred()
-                            }) {
-                                Text("Test Notification (5s)")
-                                    .font(.system(size: 16, weight: .medium))
-                                    .foregroundColor(isNotificationPermissionGranted ? .blue : .gray)
+                                    
+                                Text("If disabled, the default system notification sound will be used.")
+                                    .font(.caption)
+                                    .foregroundColor(.gray)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
                                     .padding(16)
-                                    .frame(maxWidth: .infinity)
+                                
+                                if !isNotificationPermissionGranted {
+                                    Divider()
+                                        .padding(.leading, 16)
+                                    
+                                    Button(action: {
+                                        if let url = URL(string: UIApplication.openSettingsURLString) {
+                                            UIApplication.shared.open(url)
+                                        }
+                                    }) {
+                                        Text("Notification permission is disabled. Tap here to enable in Settings.")
+                                            .font(.caption)
+                                            .fontWeight(.bold)
+                                            .foregroundColor(.red)
+                                            .frame(maxWidth: .infinity, alignment: .leading)
+                                            .padding(16)
+                                    }
+                                }
+                                
+                                Divider()
+                                    .padding(.leading, 16)
+                                    
+                                Button(action: {
+                                    NotificationManager.shared.testNotification()
+                                    let impactMed = UIImpactFeedbackGenerator(style: .medium)
+                                    impactMed.impactOccurred()
+                                }) {
+                                    Text("Test Notification (5s)")
+                                        .font(.system(size: 16, weight: .medium))
+                                        .foregroundColor(isNotificationPermissionGranted ? .blue : .gray)
+                                        .padding(16)
+                                        .frame(maxWidth: .infinity)
+                                }
+                                .disabled(!isNotificationPermissionGranted)
+                                .opacity(isNotificationPermissionGranted ? 1.0 : 0.6)
                             }
-                            .disabled(!isNotificationPermissionGranted)
-                            .opacity(isNotificationPermissionGranted ? 1.0 : 0.6)
+                            .background(Color.white)
+                            .cornerRadius(16)
+                            .shadow(color: Color.black.opacity(0.05), radius: 10, x: 0, y: 2)
                         }
-                        .background(Color.white)
-                        .cornerRadius(16)
-                        .shadow(color: Color.black.opacity(0.05), radius: 10, x: 0, y: 2)
+                        .padding(20)
+                        .padding(.top, 10)
                     }
-                    .padding(20)
-                    .padding(.top, 10)
+                }
+                .edgesIgnoringSafeArea(.top)
+            }
+            .navigationBarHidden(true)
+            .onAppear {
+                checkNotificationStatus()
+            }
+        }
+        
+        private func checkNotificationStatus() {
+            UNUserNotificationCenter.current().getNotificationSettings { settings in
+                DispatchQueue.main.async {
+                    self.isNotificationPermissionGranted = (settings.authorizationStatus == .authorized || settings.authorizationStatus == .provisional)
                 }
             }
-            .edgesIgnoringSafeArea(.top)
-        }
-        .navigationBarHidden(true)
-        .onAppear {
-            checkNotificationStatus()
         }
     }
     
-    private func checkNotificationStatus() {
-        UNUserNotificationCenter.current().getNotificationSettings { settings in
-            DispatchQueue.main.async {
-                self.isNotificationPermissionGranted = (settings.authorizationStatus == .authorized || settings.authorizationStatus == .provisional)
+    // MARK: - Notification Setting Row
+    struct NotificationSettingRow: View {
+        let name: String
+        @ObservedObject var viewModel: PrayerViewModel
+        @State private var isEnabled: Bool = true
+        
+        var body: some View {
+            HStack {
+                Text(name)
+                    .font(.system(size: 16, weight: .medium))
+                    .foregroundColor(.primary)
+                    
+                Spacer()
+                
+                Toggle("", isOn: $isEnabled)
+                    .labelsHidden()
+                    .onChange(of: isEnabled) { newValue in
+                        PrayerPreferences.saveNotificationEnabled(for: name, enabled: newValue)
+                        let impactMed = UIImpactFeedbackGenerator(style: .medium)
+                        impactMed.impactOccurred()
+                        
+                        // Reschedule to reflect changes
+                        viewModel.scheduleNotifications()
+                    }
+            }
+            .padding(.vertical, 12)
+            .padding(.horizontal, 16)
+            .onAppear {
+                isEnabled = PrayerPreferences.getNotificationEnabled(for: name)
             }
         }
     }
-}
-
-// MARK: - Notification Setting Row
-struct NotificationSettingRow: View {
-    let name: String
-    @State private var isEnabled: Bool = true
-    
-    var body: some View {
-        HStack {
-            Text(name)
-                .font(.system(size: 16, weight: .medium))
-                .foregroundColor(.primary)
-            
-            Spacer()
-            
-            Toggle("", isOn: $isEnabled)
-                .labelsHidden()
-                .onChange(of: isEnabled) { newValue in
-                    PrayerPreferences.saveNotificationEnabled(for: name, enabled: newValue)
-                    let impactMed = UIImpactFeedbackGenerator(style: .medium)
-                    impactMed.impactOccurred()
-                }
-        }
-        .padding(.vertical, 12)
-        .padding(.horizontal, 16)
-        .onAppear {
-            isEnabled = PrayerPreferences.getNotificationEnabled(for: name)
-        }
-    }
-}

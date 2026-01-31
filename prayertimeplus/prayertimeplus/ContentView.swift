@@ -3,6 +3,7 @@ import SwiftUI
 struct ContentView: View {
     @StateObject private var viewModel = PrayerViewModel()
     @State private var selectedTab: Int = 0 // 0: Home, 1: Qibla, 2: Settings
+    @Environment(\.scenePhase) var scenePhase
     
     var body: some View {
         Group {
@@ -45,5 +46,11 @@ struct ContentView: View {
             }
         }
         .preferredColorScheme(.light)
+        .onChange(of: scenePhase) { newPhase in
+            if newPhase == .active {
+                print("App became active, refreshing data...")
+                viewModel.fetchPrayers()
+            }
+        }
     }
 }

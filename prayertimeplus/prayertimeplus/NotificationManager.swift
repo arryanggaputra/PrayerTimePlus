@@ -19,12 +19,17 @@ class NotificationManager {
         }
     }
     
-    // Schedule notifications for the provided list of prayers
-    func scheduleNotifications(prayers: [PrayerItem], locationName: String = "your location") {
+    // Clear all pending notifications
+    func clearAllNotifications() {
+        UNUserNotificationCenter.current().removeAllPendingNotificationRequests()
+    }
+
+    // Schedule notifications for the provided list of prayers on a specific date
+    func scheduleNotifications(prayers: [PrayerItem], locationName: String = "your location", for date: Date) {
         let center = UNUserNotificationCenter.current()
         
-        // Remove all pending notifications to avoid duplicates/stale data
-        center.removeAllPendingNotificationRequests()
+        // Note: We do NOT remove all pending notifications here anymore.
+        // The caller should call clearAllNotifications() once before scheduling a batch of days.
         
         for prayer in prayers {
             // Check if notification is enabled for this specific prayer
@@ -32,15 +37,11 @@ class NotificationManager {
                 continue
             }
             
-            guard let date = parseTime(prayer.timeText) else { continue }
+            // Parse time relative to the specific date
+            guard let notificationDate = parseTime(prayer.timeText, relativeTo: date) else { continue }
             
-            // Should note: this uses the device's current date for day/month/year
-            // and the API's time for hour/minute.
-            
-            // If the time is in the past for today, don't schedule (unless we want to handle tomorrow, 
-            // but we don't have tomorrow's specific time from the API yet. 
-            // Skipping past times prevents immediate triggering).
-            if date < Date() {
+            // If the time is in the past, don't schedule.
+            if notificationDate < Date() {
                 continue
             }
             
@@ -49,23 +50,24 @@ class NotificationManager {
             content.body = "\(prayer.name) time in \(locationName)"
             
             if PrayerPreferences.isAdzanSoundEnabled() {
-                // Using .caf format for better reliability and avoiding truncation on some devices
-                content.sound = UNNotificationSound(named: UNNotificationSoundName(rawValue: "adzan_short.caf"))
+                 content.sound = UNNotificationSound(named: UNNotificationSoundName(rawValue: "adzan_short.caf"))
             } else {
                 content.sound = .default
             }
             
-            // Set interruption level to Time Sensitive to help with delivery priority
             if #available(iOS 15.0, *) {
                 content.interruptionLevel = .timeSensitive
             }
             
             let calendar = Calendar.current
-            let components = calendar.dateComponents([.year, .month, .day, .hour, .minute], from: date)
+            let components = calendar.dateComponents([.year, .month, .day, .hour, .minute], from: notificationDate)
             
             let trigger = UNCalendarNotificationTrigger(dateMatching: components, repeats: false)
             
-            let request = UNNotificationRequest(identifier: "prayer_\(prayer.name)", content: content, trigger: trigger)
+            // Unique identifier per prayer per day
+            let identifier = "prayer_\(prayer.name)_\(Int(notificationDate.timeIntervalSince1970))"
+            
+            let request = UNNotificationRequest(identifier: identifier, content: content, trigger: trigger)
             
             center.add(request) { error in
                 if let error = error {
@@ -83,7 +85,6 @@ class NotificationManager {
         content.body = "Testing notification sound"
         
         if PrayerPreferences.isAdzanSoundEnabled() {
-            // Log for debugging
             print("Scheduling test notification with Adzan sound")
             content.sound = UNNotificationSound(named: UNNotificationSoundName(rawValue: "adzan_short.caf"))
         } else {
@@ -95,7 +96,6 @@ class NotificationManager {
             content.interruptionLevel = .timeSensitive
         }
         
-        // Trigger in 5 seconds
         let trigger = UNTimeIntervalNotificationTrigger(timeInterval: 5, repeats: false)
         
         let request = UNNotificationRequest(identifier: "test_adzan", content: content, trigger: trigger)
@@ -109,21 +109,18 @@ class NotificationManager {
         }
     }
     
-    private func parseTime(_ timeText: String) -> Date? {
-        // timeText is likely "HH:mm"
-        let formatter = DateFormatter()
-        formatter.dateFormat = "HH:mm"
+    private func parseTime(_ timeText: String, relativeTo date: Date) -> Date? {
+        // timeText is "HH:mm"
+        let parts = timeText.split(separator: ":")
+        guard parts.count == 2,
+              let hour = Int(parts[0]),
+              let minute = Int(parts[1]) else { return nil }
         
-        guard let timeDate = formatter.date(from: timeText) else { return nil }
-        
-        // Combine with today's date
         let calendar = Calendar.current
-        let now = Date()
-        var components = calendar.dateComponents([.year, .month, .day], from: now)
-        let timeComponents = calendar.dateComponents([.hour, .minute], from: timeDate)
-        
-        components.hour = timeComponents.hour
-        components.minute = timeComponents.minute
+        var components = calendar.dateComponents([.year, .month, .day], from: date)
+        components.hour = hour
+        components.minute = minute
+        components.second = 0
         
         return calendar.date(from: components)
     }
