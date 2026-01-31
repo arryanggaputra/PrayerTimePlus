@@ -22,8 +22,9 @@ struct QiblaScreen: View {
             ZStack {
                 // Compass Rose
                 Circle()
-                    .stroke(Color.gray.opacity(0.2), lineWidth: 2)
+                    .stroke(isAligned ? Color.green : Color.gray.opacity(0.2), lineWidth: 2)
                     .frame(width: 300, height: 300)
+                    .shadow(color: isAligned ? .green.opacity(0.8) : .clear, radius: 10)
                 
                 ForEach(0..<4) { i in
                     VStack {
@@ -67,6 +68,12 @@ struct QiblaScreen: View {
                 .padding(.top, 40)
                 .shadow(color: isAligned ? .green.opacity(0.8) : .clear, radius: 10)
             
+            Text(isAligned ? "You are facing the Qibla" : "Rotate phone to align")
+                .font(.footnote)
+                .foregroundColor(isAligned ? .green : .secondary)
+//                .padding(.top, 8)
+                .animation(.easeInOut, value: isAligned)
+            
             Spacer()
         }
         .onAppear {
@@ -106,11 +113,11 @@ struct QiblaScreen: View {
         let threshold: Double = 3
         let aligned = normalizedAngle < threshold || normalizedAngle > (360 - threshold)
         
-        if aligned && !isAligned {
-            // Just became aligned
+        if aligned != isAligned {
+            // Status changed (entered or left alignment)
             hapticGenerator.impactOccurred()
+            isAligned = aligned
         }
-        isAligned = aligned
     }
     }
     
