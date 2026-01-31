@@ -484,11 +484,74 @@ class PrayerViewModel(application: Application) : AndroidViewModel(application) 
         }
         _prayers.value = listItems
         
-        // Schedule notifications for the updated list
-        PrayerNotificationManager.schedulePrayerNotifications(getApplication(), listItems)
+        _prayers.value = listItems
+        
+        // Schedule notifications for Today + Next 9 Days (Total 10 Days)
+        scheduleFutureNotifications(10)
         
         // Force widget update to reflect new corrections
         app.prayertimeplus.com.utils.WidgetUpdateHelper.updateWidgets(getApplication())
+    }
+
+    private fun scheduleFutureNotifications(days: Int) {
+        viewModelScope.launch(Dispatchers.Default) {
+            val context = getApplication<Application>()
+            val baseLat = _latitude.value
+            val baseLon = _longitude.value
+            
+            // If location is invalid, don't schedule
+            if (baseLat == 0.0 && baseLon == 0.0) return@launch
+
+            val calcMethodStr = PrayerPreferences.getCalculationMethod(context)
+            val juristicStr = PrayerPreferences.getJuristicMethod(context)
+            
+            val calcMethod = try {
+                 app.prayertimeplus.com.utils.CalculationMethod.valueOf(calcMethodStr)
+            } catch (e: Exception) {
+                 app.prayertimeplus.com.utils.CalculationMethod.MWL
+            }
+
+            val juristicMethod = try {
+                 app.prayertimeplus.com.utils.JuristicMethod.valueOf(juristicStr)
+            } catch (e: Exception) {
+                 app.prayertimeplus.com.utils.JuristicMethod.STANDARD
+            }
+            
+            // Calculate timezone exactly as calculatePrayers does
+            val storedTzId = PrayerPreferences.getTimeZoneId(context)
+            var effectiveTimeZone = if (storedTzId != null) TimeZone.getTimeZone(storedTzId) else TimeZone.getDefault()
+            
+            // Loop for X days
+            for (i in 0 until days) {
+                val calendar = Calendar.getInstance(effectiveTimeZone)
+                calendar.add(Calendar.DAY_OF_YEAR, i)
+                
+                // Calculate for this specific date
+                val rawMap = app.prayertimeplus.com.utils.PrayerTimeCalculator.calculate(
+                    baseLat,
+                    baseLon,
+                    calendar,
+                    calcMethod,
+                    juristicMethod
+                )
+                
+                if (rawMap.isNotEmpty()) {
+                    val order = listOf("Fajr", "Sunrise", "Dhuhr", "Asr", "Maghrib", "Isha")
+                    val listItems = order.mapNotNull { name ->
+                        val rawTime = rawMap[name]
+                        if (rawTime == null) null else {
+                            // Apply same corrections
+                            val correctedTime = applyCorrection(rawTime, name)
+                            PrayerItem(name = name, timeText = correctedTime)
+                        }
+                    }
+                    
+                    // Schedule for this specific date
+                    PrayerNotificationManager.schedulePrayerNotificationsForDate(context, listItems, calendar)
+                }
+            }
+            Log.i("PrayerViewModel", "Scheduled notifications for next $days days")
+        }
     }
 
     private fun applyCorrection(originalTime: String, prayerName: String): String {
