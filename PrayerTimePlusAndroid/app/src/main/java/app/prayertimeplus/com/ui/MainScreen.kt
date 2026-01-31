@@ -8,22 +8,33 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.filled.Book
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
-import androidx.compose.ui.geometry.Offset
+import app.prayertimeplus.com.ui.quran.QuranScreen
 
 enum class AppScreen(val title: String, val icon: ImageVector) {
     PRAYER_TIMES("Prayer Times", Icons.Default.Schedule),
     QIBLA("Qibla", Icons.Default.Explore),
+    QURAN("Quran", Icons.Default.Book),
     SETTINGS("Settings", Icons.Default.Settings)
 }
 
@@ -51,19 +62,27 @@ fun MainScreen(
     longitude: Double = 0.0,
     isLocationDenied: Boolean = false,
     calculationMethodName: String = "",
-    onLocationChanged: () -> Unit = {}
+    onLocationChanged: () -> Unit = {},
+    isQuranEnabled: Boolean = false,
+    onQuranToggled: (Boolean) -> Unit = {}
 ) {
-    var selectedTab by remember { mutableStateOf(AppScreen.PRAYER_TIMES) }
+    var selectedTab by remember  { mutableStateOf(AppScreen.PRAYER_TIMES) }
     val view = LocalView.current
+    
+    // Reset tab if Quran disabled while selected
+    LaunchedEffect (isQuranEnabled) {
+        if (!isQuranEnabled && selectedTab == AppScreen.QURAN) {
+            selectedTab = AppScreen.PRAYER_TIMES
+        }
+    }
 
     // Update status bar icon color based on selected tab
     LaunchedEffect(selectedTab) {
         val window = view.context.findActivity()?.window ?: return@LaunchedEffect
         WindowCompat.getInsetsController(window, view).apply {
             // Prayer Times has dark gradient, needs white icons
-            // Qibla has light background, needs dark icons
-            // Settings has light background, needs dark icons
-            isAppearanceLightStatusBars = selectedTab == AppScreen.QIBLA || selectedTab == AppScreen.SETTINGS
+            // Qibla, Quran, Settings has light background, needs dark icons
+            isAppearanceLightStatusBars = selectedTab == AppScreen.QIBLA || selectedTab == AppScreen.SETTINGS || selectedTab == AppScreen.QURAN
         }
     }
 
@@ -72,15 +91,17 @@ fun MainScreen(
     if (isLocationDenied) {
         LocationDeniedScreen(modifier = modifier)
     } else {
-        Scaffold(
+        Scaffold (
             modifier = modifier,
             bottomBar = {
                 val colors = MaterialTheme.colorScheme
-                NavigationBar(
+                NavigationBar (
                     containerColor = Color.White,
                     tonalElevation = 8.dp
                 ) {
-                    AppScreen.entries.forEach { screen ->
+                    val screens = if (isQuranEnabled) AppScreen.entries else AppScreen.entries.filter { it != AppScreen.QURAN }
+                    
+                    screens.forEach { screen ->
                         val isSelected = selectedTab == screen
                         NavigationBarItem(
                             icon = {
@@ -148,6 +169,13 @@ fun MainScreen(
                         locationText = locationText
                     )
                 }
+                AppScreen.QURAN -> {
+                    QuranScreen(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(bottom = paddingValues.calculateBottomPadding())
+                    )
+                }
                 AppScreen.SETTINGS -> {
                      SettingsNavHost(
                         modifier = Modifier
@@ -155,11 +183,14 @@ fun MainScreen(
                             .padding(bottom = paddingValues.calculateBottomPadding()),
                         onLocationChanged = onLocationChanged,
                         startDestination = navigationEvent ?: "settings_menu",
-                        onNavigationHandled = { navigationEvent = null }
+                        onNavigationHandled = { navigationEvent = null },
+                        isQuranEnabled = isQuranEnabled,
+                        onQuranToggled = onQuranToggled
                      )
                 }
             }
         }
     }
 }
+
 

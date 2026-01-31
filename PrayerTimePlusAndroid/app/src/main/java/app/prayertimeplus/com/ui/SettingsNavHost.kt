@@ -12,7 +12,9 @@ fun SettingsNavHost(
     modifier: Modifier = Modifier,
     onLocationChanged: () -> Unit = {},
     startDestination: String = "settings_menu",
-    onNavigationHandled: () -> Unit = {}
+    onNavigationHandled: () -> Unit = {},
+    isQuranEnabled: Boolean = false,
+    onQuranToggled: (Boolean) -> Unit = {}
 ) {
     val navController = rememberNavController()
 
@@ -40,7 +42,9 @@ fun SettingsNavHost(
                 onLocationClick = { navController.navigate("location_settings") },
                 onCalculationMethodClick = { navController.navigate("calculation_method_settings") },
                 onNotificationsClick = { navController.navigate("notification_settings") },
-                onCorrectionsClick = { navController.navigate("prayer_corrections") }
+                onCorrectionsClick = { navController.navigate("prayer_corrections") },
+                isQuranEnabled = isQuranEnabled,
+                onQuranToggled = onQuranToggled
             )
         }
 

@@ -252,4 +252,16 @@ object PrayerPreferences {
     fun setOnboardingCompleted(context: Context, completed: Boolean) {
         getPreferences(context).edit().putBoolean(KEY_ONBOARDING_COMPLETED, completed).apply()
     }
+
+    // Quran Feature Toggle
+    private const val KEY_QURAN_ENABLED = "quran_enabled"
+
+    fun isQuranEnabled(context: Context): Boolean {
+        // Disabled by default as per requirements
+        return getPreferences(context).getBoolean(KEY_QURAN_ENABLED, false)
+    }
+
+    fun saveQuranEnabled(context: Context, enabled: Boolean) {
+        getPreferences(context).edit().putBoolean(KEY_QURAN_ENABLED, enabled).apply()
+    }
 }

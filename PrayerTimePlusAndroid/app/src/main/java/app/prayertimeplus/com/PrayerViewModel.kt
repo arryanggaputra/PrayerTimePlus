@@ -69,6 +69,9 @@ class PrayerViewModel(application: Application) : AndroidViewModel(application) 
     private val _appTheme = MutableStateFlow(app.prayertimeplus.com.ui.theme.AppTheme.GREEN)
     val appTheme: StateFlow<app.prayertimeplus.com.ui.theme.AppTheme> = _appTheme.asStateFlow()
 
+    private val _isQuranEnabled = MutableStateFlow(false)
+    val isQuranEnabled: StateFlow<Boolean> = _isQuranEnabled.asStateFlow()
+
     private val prefsListener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         if (key != null) {
             if (key == "calc_method" || key == "juristic_method") {
@@ -84,6 +87,8 @@ class PrayerViewModel(application: Application) : AndroidViewModel(application) 
                 } catch (e: Exception) {
                     _appTheme.value = app.prayertimeplus.com.ui.theme.AppTheme.GREEN
                 }
+            } else if (key == "quran_enabled") {
+                _isQuranEnabled.value = PrayerPreferences.isQuranEnabled(getApplication())
             } else if (key.startsWith("correction_") || key.startsWith("adzan_") || key.startsWith("notif_")) {
                 Log.i("PrayerViewModel", "Preference changed: $key, updating list")
                 cachedRawTimings?.let { updatePrayerListFromCache(it) }
@@ -147,6 +152,8 @@ class PrayerViewModel(application: Application) : AndroidViewModel(application) 
         } catch (e: Exception) {
             _appTheme.value = app.prayertimeplus.com.ui.theme.AppTheme.GREEN
         }
+        
+        _isQuranEnabled.value = PrayerPreferences.isQuranEnabled(getApplication())
     }
 
     fun setDefaultLocation() {

@@ -155,27 +155,30 @@ class MainActivity : ComponentActivity() {
                           }
                       }
                   )
-             } else {
-                 MainScreen(
-                     prayers = prayersState.value,
-                     modifier = Modifier.fillMaxSize(),
-                     isLoading = isLoadingState.value,
-                     errorMessage = errorState.value,
-                     onRetry = { vm.retry() },
-                     hijriDate = hijriState.value,
-                     locationText = locationState.value,
-                     latitude = latitudeState.value,
-                     longitude = longitudeState.value,
-                     onLocationClick = {
-                         vm.fetchCurrentLocation()
-                     },
-                     isLocationDenied = isLocationDenied,
-                     calculationMethodName = calculationMethodState.value,
-                     onLocationChanged = {
-                         vm.refreshLocationData()
-                     }
-                 )
-             }
+             } else {                     MainScreen(
+                         prayers = prayersState.value,
+                         modifier = Modifier.fillMaxSize(),
+                         isLoading = isLoadingState.value,
+                         errorMessage = errorState.value,
+                         onRetry = { vm.retry() },
+                         hijriDate = hijriState.value,
+                         locationText = locationState.value,
+                         latitude = latitudeState.value,
+                         longitude = longitudeState.value,
+                         onLocationClick = {
+                             vm.fetchCurrentLocation()
+                         },
+                         isLocationDenied = isLocationDenied,
+                         calculationMethodName = calculationMethodState.value,
+                         onLocationChanged = {
+                             vm.refreshLocationData()
+                         },
+                         isQuranEnabled = vm.isQuranEnabled.collectAsState(initial = false).value,
+                         onQuranToggled = { enabled ->
+                             PrayerPreferences.saveQuranEnabled(this@MainActivity, enabled)
+                         }
+                     )
+                 }
          }
     }
 

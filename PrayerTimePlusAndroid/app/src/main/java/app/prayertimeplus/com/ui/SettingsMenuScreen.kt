@@ -23,7 +23,9 @@ fun SettingsMenuScreen(
     onCalculationMethodClick: () -> Unit,
     onNotificationsClick: () -> Unit,
     onCorrectionsClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    isQuranEnabled: Boolean = false,
+    onQuranToggled: (Boolean) -> Unit = {}
 ) {
     val colors = MaterialTheme.colorScheme
 
@@ -94,6 +96,22 @@ fun SettingsMenuScreen(
                 subtitle = "Adjust prayer times manually",
                 onClick = onCorrectionsClick
             )
+
+            // Features Section
+            Text(
+                text = "Experimental Features",
+                style = MaterialTheme.typography.labelLarge,
+                color = colors.primary,
+                modifier = Modifier.padding(top = 16.dp, bottom = 8.dp)
+            )
+
+            SettingsSwitchItem(
+                icon = Icons.Default.Book,
+                title = "Al-Quran",
+                subtitle = "Enable Quran reading feature",
+                checked = isQuranEnabled,
+                onCheckedChange = onQuranToggled
+            )
         }
     }
 }
@@ -146,6 +164,62 @@ fun SettingsMenuItem(
                 imageVector = Icons.Default.ChevronRight,
                 contentDescription = "Navigate",
                 tint = Color.Gray
+            )
+        }
+    }
+}
+
+@Composable
+fun SettingsSwitchItem(
+    icon: ImageVector,
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val colors = MaterialTheme.colorScheme
+
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = Color.White,
+        shadowElevation = 2.dp,
+        modifier = modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier
+                .padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = title,
+                tint = colors.primary,
+                modifier = Modifier.size(24.dp)
+            )
+
+            Spacer(modifier = Modifier.width(16.dp))
+
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Medium
+                )
+                Text(
+                    text = subtitle,
+                    fontSize = 12.sp,
+                    color = Color.Gray
+                )
+            }
+
+            Switch(
+                checked = checked,
+                onCheckedChange = onCheckedChange,
+                colors = SwitchDefaults.colors(
+                    checkedThumbColor = Color.White,
+                    checkedTrackColor = colors.primary
+                )
             )
         }
     }
