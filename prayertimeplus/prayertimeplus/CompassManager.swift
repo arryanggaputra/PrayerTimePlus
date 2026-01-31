@@ -2,51 +2,67 @@ import Foundation
 import CoreLocation
 import Combine
 
-class CompassManager: NSObject, ObservableObject, CLLocationManagerDelegate {
+final class CompassManager: NSObject, ObservableObject, CLLocationManagerDelegate {
     private let locationManager = CLLocationManager()
-    @Published var heading: Double = 0
-    
-    // Smoothing properties
-    private var previousHeading: Double?
-    private let smoothingFactor: Double = 0.15 // Lower = smoother, Higher = more responsive
-    
+
+    @Published private(set) var heading: Double = 0
+
+    // MARK: - Smoothing config
+    private var filteredHeading: Double?
+    private let alpha: Double = 0.07   // 0.05–0.1 = smooth & stable
+
     override init() {
         super.init()
+
         locationManager.delegate = self
-        locationManager.headingFilter = 1 // Only update if heading changes by at least 1 degree
-        // True North requires location data
+        locationManager.requestWhenInUseAuthorization()
+
+        locationManager.headingFilter = 1
+        locationManager.headingOrientation = .portrait
+        locationManager.desiredAccuracy = kCLLocationAccuracyBest
+
         locationManager.startUpdatingLocation()
         locationManager.startUpdatingHeading()
     }
-    
+
     func locationManager(_ manager: CLLocationManager, didUpdateHeading newHeading: CLHeading) {
-        // Use true heading if valid (>= 0), otherwise fallback to magnetic
-        let rawHeading = newHeading.trueHeading >= 0 ? newHeading.trueHeading : newHeading.magneticHeading
-        
-        // Apply low-pass filter for smooth transitions
-        var smoothedHeading: Double
-        if let previous = previousHeading {
-            // Handle angle wrapping (359° -> 1° should interpolate through 360°, not backwards)
-            let diff = rawHeading - previous
-            let adjustedDiff: Double
-            
-            if diff > 180 {
-                adjustedDiff = diff - 360
-            } else if diff < -180 {
-                adjustedDiff = diff + 360
-            } else {
-                adjustedDiff = diff
-            }
-            
-            smoothedHeading = (previous + adjustedDiff * smoothingFactor).truncatingRemainder(dividingBy: 360)
-            if smoothedHeading < 0 {
-                smoothedHeading += 360
-            }
-        } else {
-            smoothedHeading = rawHeading
+        let raw = newHeading.trueHeading >= 0
+            ? newHeading.trueHeading
+            : newHeading.magneticHeading
+
+        let smoothed = lowPassAngleFilter(newValue: raw)
+        heading = smoothed
+    }
+
+    // MARK: - Circular Low-Pass Filter (anti 359° → 0° jump)
+    private func lowPassAngleFilter(newValue: Double) -> Double {
+        guard let old = filteredHeading else {
+            filteredHeading = newValue
+            return newValue
         }
-        
-        previousHeading = smoothedHeading
-        self.heading = smoothedHeading
+
+        var delta = newValue - old
+        if delta > 180 { delta -= 360 }
+        if delta < -180 { delta += 360 }
+
+        let absDelta = abs(delta)
+
+        // 🔥 Adaptive alpha
+        let adaptiveAlpha: Double
+        switch absDelta {
+        case 0..<1.5:
+            adaptiveAlpha = 0.05   // super stable
+        case 1.5..<6:
+            adaptiveAlpha = 0.12   // normal movement
+        default:
+            adaptiveAlpha = 0.28   // fast rotation
+        }
+
+        let updated = old + delta * adaptiveAlpha
+        let normalized = (updated.truncatingRemainder(dividingBy: 360) + 360)
+            .truncatingRemainder(dividingBy: 360)
+
+        filteredHeading = normalized
+        return normalized
     }
 }

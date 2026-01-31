@@ -5,9 +5,7 @@ struct QiblaScreen: View {
     @ObservedObject var viewModel: PrayerViewModel
     @StateObject private var compass = CompassManager()
     
-    var qiblaDirection: Double {
-        calculateQiblaDirection(lat: viewModel.latitude, lon: viewModel.longitude)
-    }
+    @State private var qiblaDirection: Double = 0
     
     var body: some View {
         VStack {
@@ -60,7 +58,7 @@ struct QiblaScreen: View {
                 .rotationEffect(.degrees(qiblaDirection)) // Relative to North (which is at 0 in the rotated container)
             }
             .rotationEffect(.degrees(-compass.heading)) // Rotate entire compass so North matches actual North
-            .animation(.linear(duration: 0.1), value: compass.heading) // Faster, linear animation for smoothed data
+            // .animation(.linear(duration: 0.1), value: compass.heading) // Faster, linear animation for smoothed data
             
             
             Text("Qibla: \(Int(qiblaDirection))°")
@@ -73,6 +71,12 @@ struct QiblaScreen: View {
         }
         .onAppear {
              // Compass manager auto starts
+            qiblaDirection = calculateQiblaDirection(
+                    lat: viewModel.latitude,
+                    lon: viewModel.longitude
+            )
+            hapticGenerator.prepare()
+
         }
         .onChange(of: compass.heading) { newHeading in
             checkAlignment(heading: newHeading)
