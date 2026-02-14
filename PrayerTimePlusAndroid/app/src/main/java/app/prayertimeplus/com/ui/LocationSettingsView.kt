@@ -24,6 +24,7 @@ import app.prayertimeplus.com.utils.PrayerPreferences
 fun LocationSettingsView(
     onBack: () -> Unit,
     onManualLocationClick: () -> Unit,
+    onLocationSaved: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -251,6 +252,9 @@ fun LocationSettingsView(
                                     )
                                     android.widget.Toast.makeText(context, "Location saved", android.widget.Toast.LENGTH_SHORT).show()
                                     
+                                    // Trigger immediate refresh in UI/ViewModel
+                                    onLocationSaved()
+
                                     showManualLocationDialog = false
                                 } else {
                                     // Show error - location not found

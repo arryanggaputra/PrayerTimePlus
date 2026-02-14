@@ -97,6 +97,9 @@ class PrayerViewModel(application: Application) : AndroidViewModel(application) 
                 } else {
                     refreshLocationData()
                 }
+            } else if (key == "timezone_id") {
+                Log.i("PrayerViewModel", "Timezone changed in background, recalculating...")
+                refreshLocationData()
             } else if (key == "latitude" || key == "longitude" || key == "city") {
                 // If manual location changes, refresh data
                 val useGps = PrayerPreferences.useGps(getApplication())
@@ -308,25 +311,27 @@ class PrayerViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
     
-    private fun calculatePrayers(latitude: Double, longitude: Double) {
+    private fun calculatePrayers(latitude: Double, longitude: Double, explicitTimezoneId: String? = null) {
         // Fetch Hijri date in parallel
         fetchHijriDate()
 
         viewModelScope.launch {
             _isLoading.value = true
             _errorMessage.value = null
-            Log.i("PrayerViewModel", "Starting offline calculation for lat=$latitude, lon=$longitude")
+            Log.i("PrayerViewModel", "Starting offline calculation for lat=$latitude, lon=$longitude, explicitTZ=$explicitTimezoneId")
 
             try {
                 // Resolve TimeZone: 
                 // 1. Try to get stored timezone.
-                // 2. If null, or if it matches System Default BUT the location is significantly different from System location,
-                //    we should try to "heal" it by fetching the correct timezone.
-                
-                // Resolve TimeZone: 
-                // 1. Try to get stored timezone.
                 val storedTzId = PrayerPreferences.getTimeZoneId(getApplication())
-                var effectiveTimeZone = if (storedTzId != null) TimeZone.getTimeZone(storedTzId) else null
+                // USE EXPLICIT IF AVAILABLE, OTHERWISE STORED
+                var effectiveTimeZone = if (explicitTimezoneId != null) {
+                     TimeZone.getTimeZone(explicitTimezoneId)
+                } else if (storedTzId != null) {
+                     TimeZone.getTimeZone(storedTzId)
+                } else {
+                     null
+                }
                 
                 // CRITICAL FIX: Validate if stored timezone makes sense for this longitude
                 // If we switched from Manual (London) to GPS (Jakarta), stored might be valid ID ("Europe/London") but wrong for location.
@@ -463,19 +468,26 @@ class PrayerViewModel(application: Application) : AndroidViewModel(application) 
                     val meta = data?.optJSONObject("meta")
                     val timezoneId = meta?.optString("timezone")
                     
+                    Log.i("PrayerViewModel", "API Response Timezone: $timezoneId")
+                    
                     if (!timezoneId.isNullOrEmpty()) {
-                        Log.i("PrayerViewModel", "Fetched real timezone: $timezoneId")
+                        Log.i("PrayerViewModel", "Fetched real timezone: $timezoneId. Saving to preferences...")
                         // Save it
                         PrayerPreferences.saveTimeZoneId(getApplication(), timezoneId)
-                        // Trigger Recalc on Main Thread
+                        // Trigger Recalc on Main Thread - although prefsListener should catch it too
                         withContext(Dispatchers.Main) {
-                            calculatePrayers(lat, lon)
+                            Log.i("PrayerViewModel", "Calling calculatePrayers from fetchAndSaveRealTimeZone directly with EXPLICIT ID.")
+                            calculatePrayers(lat, lon, timezoneId)
                         }
+                    } else {
+                         Log.w("PrayerViewModel", "Fetched timezone is empty or null.")
                     }
+                } else {
+                    Log.e("PrayerViewModel", "Error fetching timezone: Response Code ${connection.responseCode}")
                 }
                 connection.disconnect()
             } catch (e: Exception) {
-                Log.e("PrayerViewModel", "Error fetching real timezone: ${e.message}")
+                Log.e("PrayerViewModel", "Error fetching real timezone: ${e.message}", e)
             }
         }
     }

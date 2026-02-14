@@ -54,7 +54,10 @@ fun SettingsNavHost(
                     onLocationChanged() // Refresh data when leaving settings
                     navController.popBackStack() 
                 },
-                onManualLocationClick = { navController.navigate("manual_location_search") }
+                onManualLocationClick = { navController.navigate("manual_location_search") },
+                onLocationSaved = {
+                    onLocationChanged() // Refresh data immediately after manual save
+                }
             )
         }
 

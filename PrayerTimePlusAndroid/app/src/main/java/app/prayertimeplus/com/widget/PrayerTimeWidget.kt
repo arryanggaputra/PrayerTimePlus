@@ -436,7 +436,13 @@ class PrayerTimeWidget : AppWidgetProvider() {
             }
             
             // 3. Calculate
-            val now = Calendar.getInstance()
+            // CRITICAL FIX: Use the stored timezone for calculation, NOT the device default!
+            val storedTzId = PrayerPreferences.getTimeZoneId(context)
+            val timeZone = if (storedTzId != null) TimeZone.getTimeZone(storedTzId) else TimeZone.getDefault()
+            
+            Log.i("PrayerTimeWidget", "Calculating using TimeZone: ${timeZone.id}")
+
+            val now = Calendar.getInstance(timeZone) // Use the correct timezone
             val rawMap = app.prayertimeplus.com.utils.PrayerTimeCalculator.calculate(
                 lat,
                 lon,
