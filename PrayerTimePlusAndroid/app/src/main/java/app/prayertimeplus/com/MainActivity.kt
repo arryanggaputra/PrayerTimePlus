@@ -79,56 +79,84 @@ class MainActivity : ComponentActivity() {
          val locationPermissionLauncher = rememberLauncherForActivityResult(
              contract = ActivityResultContracts.RequestMultiplePermissions()
          ) { permissions ->
-             val fineLocationGranted = permissions[Manifest.permission.ACCESS_FINE_LOCATION] ?: false
-             val coarseLocationGranted = permissions[Manifest.permission.ACCESS_COARSE_LOCATION] ?: false
+             // Check if Location permissions were actually requested
+             val fineLocationStatus = permissions[Manifest.permission.ACCESS_FINE_LOCATION]
+             val coarseLocationStatus = permissions[Manifest.permission.ACCESS_COARSE_LOCATION]
              
+             // Only update location denied state if we actually requested location
+             if (fineLocationStatus != null || coarseLocationStatus != null) {
+                 val fineLocationGranted = fineLocationStatus ?: false
+                 val coarseLocationGranted = coarseLocationStatus ?: false
+
+                 if (fineLocationGranted || coarseLocationGranted) {
+                     Log.d("MainActivity", "Location permission granted")
+                     isLocationDenied = false
+                     vm.fetchCurrentLocation()
+                 } else {
+                     Log.d("MainActivity", "Location permission denied")
+                     isLocationDenied = true
+                     vm.setDefaultLocation()
+                 }
+             }
+             
+             // Check notification permission separately if needed
              if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                   val notifGranted = permissions[Manifest.permission.POST_NOTIFICATIONS] ?: false
                   Log.d("MainActivity", "Notification permission granted: $notifGranted")
              }
-
-             if (fineLocationGranted || coarseLocationGranted) {
-                 Log.d("MainActivity", "Location permission granted")
-                 isLocationDenied = false
-                 vm.fetchCurrentLocation()
-             } else {
-                 Log.d("MainActivity", "Location permission denied")
-                 isLocationDenied = true
-                 vm.setDefaultLocation()
-             }
          }
 
-         // Request location permission on first composition
-         LaunchedEffect(Unit) {
-             val useGps = PrayerPreferences.useGps(this@MainActivity)
-             if (useGps) {
+         // Request location and notification permissions
+         LaunchedEffect(Unit) { 
+             val needsNotifPermission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                 ContextCompat.checkSelfPermission(
+                     this@MainActivity,
+                     Manifest.permission.POST_NOTIFICATIONS
+                 ) != PackageManager.PERMISSION_GRANTED
+             } else false
+
+             // 1. Check if we need to request Notification Permission (Independent of Location)
+             if (needsNotifPermission) {
+                 Log.d("MainActivity", "Notification permission missing - requesting")
+                 val permissionsToRequest = mutableListOf<String>()
+                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                     permissionsToRequest.add(Manifest.permission.POST_NOTIFICATIONS)
+                 }
+                 
+                 // If we also need location and haven't saved it, bundle it
+                 val useGps = PrayerPreferences.useGps(this@MainActivity)
                  val hasLocationSaved = PrayerPreferences.getCity(this@MainActivity) != "Jakarta" ||
                                        PrayerPreferences.useGps(this@MainActivity)
+                 
+                 if (useGps && !hasLocationSaved) {
+                     permissionsToRequest.add(Manifest.permission.ACCESS_FINE_LOCATION)
+                     permissionsToRequest.add(Manifest.permission.ACCESS_COARSE_LOCATION)
+                 }
+                 
+                 locationPermissionLauncher.launch(permissionsToRequest.toTypedArray())
+             } 
+             // 2. If Notification is granted (or not needed), check Location flow
+             else {
+                 val useGps = PrayerPreferences.useGps(this@MainActivity)
+                 if (useGps) {
+                     val hasLocationSaved = PrayerPreferences.getCity(this@MainActivity) != "Jakarta" ||
+                                           PrayerPreferences.useGps(this@MainActivity)
 
-                 if (!hasLocationSaved) {
-                     val hasLocationPermission = ContextCompat.checkSelfPermission(
-                         this@MainActivity,
-                         Manifest.permission.ACCESS_FINE_LOCATION
-                     ) == PackageManager.PERMISSION_GRANTED
-                     
-                     val needsNotifPermission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                         ContextCompat.checkSelfPermission(
+                     if (!hasLocationSaved) {
+                         val hasLocationPermission = ContextCompat.checkSelfPermission(
                              this@MainActivity,
-                             Manifest.permission.POST_NOTIFICATIONS
-                         ) != PackageManager.PERMISSION_GRANTED
-                     } else false
+                             Manifest.permission.ACCESS_FINE_LOCATION
+                         ) == PackageManager.PERMISSION_GRANTED
 
-                     if (hasLocationPermission && !needsNotifPermission) {
-                         vm.fetchCurrentLocation()
-                     } else {
-                         val permissionsToRequest = mutableListOf(
-                             Manifest.permission.ACCESS_FINE_LOCATION,
-                             Manifest.permission.ACCESS_COARSE_LOCATION
-                         )
-                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                             permissionsToRequest.add(Manifest.permission.POST_NOTIFICATIONS)
+                         if (hasLocationPermission) {
+                             vm.fetchCurrentLocation()
+                         } else {
+                             val permissionsToRequest = mutableListOf(
+                                 Manifest.permission.ACCESS_FINE_LOCATION,
+                                 Manifest.permission.ACCESS_COARSE_LOCATION
+                             )
+                             locationPermissionLauncher.launch(permissionsToRequest.toTypedArray())
                          }
-                         locationPermissionLauncher.launch(permissionsToRequest.toTypedArray())
                      }
                  }
              }

@@ -50,6 +50,16 @@ object PrayerNotificationManager {
     }
 
     fun scheduleTestNotification(context: Context) {
+        // Check permission first
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            if (androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                 android.widget.Toast.makeText(context, "Notification permission missing! Please enable in settings.", android.widget.Toast.LENGTH_LONG).show()
+                 return
+            }
+        }
+
+        android.widget.Toast.makeText(context, "Test Notification scheduled in 5 seconds...", android.widget.Toast.LENGTH_SHORT).show()
+
         Handler(Looper.getMainLooper()).postDelayed({
             showNotification(context, "Test Notification", 
                 if (PrayerPreferences.isAdzanSoundEnabled(context)) "This is a test notification with Adzan sound" 
