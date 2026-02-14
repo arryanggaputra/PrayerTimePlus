@@ -77,8 +77,8 @@ fun QiblaScreen(
          
          val aligned = normalizedDiff < 3 // 3 degrees threshold
          
-         if (aligned && !isAligned) {
-             // Trigger Haptic
+         if (aligned != isAligned) {
+             // Trigger Haptic on state change (enter or exit)
              if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                  vibrator.vibrate(VibrationEffect.createOneShot(50, VibrationEffect.DEFAULT_AMPLITUDE))
              } else {
@@ -109,14 +109,33 @@ fun QiblaScreen(
                     azimuth += geoField.declination
                     
                     // Normalize azimuth to 0-360
-                    currentAzimuth = (azimuth + 360) % 360
+                    val targetAzimuth = (azimuth + 360) % 360
+
+                    // Calculate shortest difference between target and current
+                    var diff = targetAzimuth - currentAzimuth
+                    if (diff > 180) diff -= 360
+                    if (diff < -180) diff += 360
+                    
+                    // Adaptive alpha based on how fast we are rotating (similar to iOS)
+                    // 0.05 for stability when still
+                    // 0.12 for normal movement
+                    // 0.28 for fast rotation
+                    val absDiff = kotlin.math.abs(diff)
+                    val alpha = when {
+                        absDiff < 1.5 -> 0.05f
+                        absDiff < 6.0 -> 0.12f
+                        else -> 0.28f
+                    }
+                    
+                    // Apply low-pass filter
+                    currentAzimuth = (currentAzimuth + alpha * diff + 360) % 360
                 }
             }
 
             override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
         }
 
-        sensorManager.registerListener(listener, rotationSensor, SensorManager.SENSOR_DELAY_UI)
+        sensorManager.registerListener(listener, rotationSensor, SensorManager.SENSOR_DELAY_GAME)
 
         onDispose {
             sensorManager.unregisterListener(listener)
@@ -197,13 +216,6 @@ fun CompassView(
 ) {
     val colors = MaterialTheme.colorScheme
 
-    // Animate rotation
-    val animatedRotation by animateFloatAsState(
-        targetValue = -currentAzimuth,
-        animationSpec = tween(durationMillis = 100),
-        label = "compass rotation"
-    )
-
     Box(
         modifier = Modifier.fillMaxSize(),
         contentAlignment = Alignment.Center
@@ -212,7 +224,7 @@ fun CompassView(
         Canvas(
             modifier = Modifier
                 .fillMaxSize()
-                .rotate(animatedRotation)
+                .rotate(-currentAzimuth)
         ) {
             val radius = size.minDimension / 2
             val center = Offset(size.width / 2, size.height / 2)
