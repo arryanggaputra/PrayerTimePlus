@@ -89,6 +89,14 @@ class PrayerViewModel(application: Application) : AndroidViewModel(application) 
                 }
             } else if (key == "quran_enabled") {
                 _isQuranEnabled.value = PrayerPreferences.isQuranEnabled(getApplication())
+            } else if (key == "use_gps") {
+                val useGps = PrayerPreferences.useGps(getApplication())
+                Log.i("PrayerViewModel", "GPS preference changed: $useGps")
+                if (useGps) {
+                    fetchCurrentLocation()
+                } else {
+                    refreshLocationData()
+                }
             } else if (key.startsWith("correction_") || key.startsWith("adzan_") || key.startsWith("notif_")) {
                 Log.i("PrayerViewModel", "Preference changed: $key, updating list")
                 cachedRawTimings?.let { updatePrayerListFromCache(it) }

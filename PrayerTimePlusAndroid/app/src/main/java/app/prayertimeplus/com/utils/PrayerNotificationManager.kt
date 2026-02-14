@@ -153,6 +153,18 @@ object PrayerNotificationManager {
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setAutoCancel(true)
 
+        // Create intent to open MainActivity
+        val intent = android.content.Intent(context, app.prayertimeplus.com.MainActivity::class.java).apply {
+            flags = android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK
+        }
+        val pendingIntent = android.app.PendingIntent.getActivity(
+            context, 
+            0, 
+            intent, 
+            android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE
+        )
+        builder.setContentIntent(pendingIntent)
+
         // For pre-Oreo devices, set sound on builder manually
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O && useAdzan) {
              val soundUri = android.net.Uri.parse("android.resource://" + context.packageName + "/" + R.raw.adzan_short)
