@@ -238,15 +238,18 @@ fun LocationSettingsView(
                                     val lat = address.latitude
                                     val lon = address.longitude
                                     
-                                    // Save location with coordinates (matching iOS)
+                                    // Save manual location
+                                    // CRITICAL FIX: Pass empty string for timezone to force ViewModel to fetch the correct one for this location.
+                                    // Previously it was using TimeZone.getDefault().id which is wrong if user sets a location in a different timezone.
                                     PrayerPreferences.saveManualLocation(
-                                        context, 
-                                        lat, 
-                                        lon, 
-                                        manualCity.trim(), 
+                                        context,
+                                        lat,
+                                        lon,
+                                        manualCity.trim(),
                                         manualCountry.trim(),
-                                        java.util.TimeZone.getDefault().id
+                                        "" // Empty timezone triggers fetch in ViewModel
                                     )
+                                    android.widget.Toast.makeText(context, "Location saved", android.widget.Toast.LENGTH_SHORT).show()
                                     
                                     showManualLocationDialog = false
                                 } else {

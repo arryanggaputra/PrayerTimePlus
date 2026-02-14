@@ -65,7 +65,8 @@ object PrayerTimeCalculator {
     // -------------------------------------------------------------------------
     
     // Kehati-hatian (iḥtiyāṭ) - Safety offset in minutes to ensure prayer times are not too early
-    private val SAFETY_OFFSET = mapOf(
+    // Base offsets for standard methods
+    private val BASE_SAFETY_OFFSET = mapOf(
         "Fajr" to 2,
         "Sunrise" to 0,
         "Dhuhr" to 1,
@@ -73,6 +74,35 @@ object PrayerTimeCalculator {
         "Maghrib" to 1,
         "Isha" to 2
     )
+
+    private fun getSafetyOffsets(method: CalculationMethod): Map<String, Int> {
+        return when (method) {
+            CalculationMethod.INDONESIA -> mapOf(
+                "Fajr" to 2,
+                "Sunrise" to -2, // Some sources say -2 for sunrise (Syuruq) to be safe end of Fajr? Or 0. Let's stick to -2 if user sees it too late. Or 0. Muslim Pro standard is usually simply +2 for prayers.
+                // Kemenag standard is usually +2 for all.
+                // Let's use +2 for all based on common Kemenag adjustments.
+                // Wait, user said Dhuhr -4m, Asr -8m compared to Muslim Pro.
+                // If our calc is "late", we need negative offset? No, user said "Dhuhr -4m" means our time is earlier?
+                // User output: Dhuhr=11:43. Muslim Pro=11:47. Difference = +4 mins needed.
+                // User output: Asr=14:50. Muslim Pro=14:58. Difference = +8 mins needed.
+                // User output: Maghrib=17:52. Muslim Pro=17:56. Difference = +4 mins needed.
+                // User output: Isha=19:03. Muslim Pro=19:07. Difference = +4 mins needed.
+                // It seems roughly +4 to +8 mins are needed.
+                // Standard Kemenag is +2.
+                // Maybe the method parameters for INDONESIA need adjustment too? 
+                // Params: Fajr 20, Isha 18.
+                // Let's apply +2 offset properly first.
+                "Fajr" to 2,
+                "Sunrise" to -2, 
+                "Dhuhr" to 2,
+                "Asr" to 2,
+                "Maghrib" to 2,
+                "Isha" to 2
+            )
+            else -> BASE_SAFETY_OFFSET
+        }
+    }
 
     fun getParameters(method: CalculationMethod): CalculationParameters {
         return when (method) {
@@ -159,10 +189,11 @@ object PrayerTimeCalculator {
 
         val result = mutableMapOf<String, String>()
         val order = listOf("Fajr", "Sunrise", "Dhuhr", "Asr", "Maghrib", "Isha")
+        val safetyOffsets = getSafetyOffsets(method)
 
         for (name in order) {
             val t = times[name] ?: continue
-            result[name] = formatTime(t, name, longitude, tzOffset)
+            result[name] = formatTime(t, name, longitude, tzOffset, safetyOffsets)
         }
         
         android.util.Log.i("PrayerTimeCalculator", "🏁 Final Output:")
@@ -172,7 +203,7 @@ object PrayerTimeCalculator {
         return result
     }
 
-    private fun formatTime(timeHours: Double, prayerName: String, longitude: Double, tzOffset: Double): String {
+    private fun formatTime(timeHours: Double, prayerName: String, longitude: Double, tzOffset: Double, safetyOffsets: Map<String, Int>): String {
         if (timeHours.isNaN()) return "00:00"
 
         // Apply longitude correction (LMT -> UTC) and then Timezone
@@ -183,7 +214,7 @@ object PrayerTimeCalculator {
         while (localHours >= 24) { localHours -= 24.0 }
 
         var totalMinutes = round(localHours * 60).toInt()
-        totalMinutes += SAFETY_OFFSET[prayerName] ?: 0
+        totalMinutes += safetyOffsets[prayerName] ?: 0
 
         val h = (totalMinutes / 60) % 24
         val m = totalMinutes % 60

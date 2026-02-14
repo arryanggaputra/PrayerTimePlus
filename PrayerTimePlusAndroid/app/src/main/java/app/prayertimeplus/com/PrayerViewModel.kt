@@ -97,6 +97,13 @@ class PrayerViewModel(application: Application) : AndroidViewModel(application) 
                 } else {
                     refreshLocationData()
                 }
+            } else if (key == "latitude" || key == "longitude" || key == "city") {
+                // If manual location changes, refresh data
+                val useGps = PrayerPreferences.useGps(getApplication())
+                if (!useGps) {
+                    Log.i("PrayerViewModel", "Manual location changed ($key), refreshing...")
+                    refreshLocationData()
+                }
             } else if (key.startsWith("correction_") || key.startsWith("adzan_") || key.startsWith("notif_")) {
                 Log.i("PrayerViewModel", "Preference changed: $key, updating list")
                 cachedRawTimings?.let { updatePrayerListFromCache(it) }
@@ -321,6 +328,19 @@ class PrayerViewModel(application: Application) : AndroidViewModel(application) 
                 val storedTzId = PrayerPreferences.getTimeZoneId(getApplication())
                 var effectiveTimeZone = if (storedTzId != null) TimeZone.getTimeZone(storedTzId) else null
                 
+                // CRITICAL FIX: Validate if stored timezone makes sense for this longitude
+                // If we switched from Manual (London) to GPS (Jakarta), stored might be valid ID ("Europe/London") but wrong for location.
+                if (effectiveTimeZone != null) {
+                    val tzOffsetMillis = effectiveTimeZone.rawOffset
+                    val estimatedOffsetMillis = (longitude / 15.0 * 3600000).toLong()
+                    val diffHours = Math.abs(tzOffsetMillis - estimatedOffsetMillis) / 3600000.0
+                    
+                    if (diffHours > 2.0) {
+                        Log.w("PrayerViewModel", "Stored TimeZone ${effectiveTimeZone.id} is suspicious for lon $longitude (diff $diffHours hours). Ignoring.")
+                        effectiveTimeZone = null // Force re-evaluation
+                    }
+                }
+                
                 // 2. If null, we need to guess or usage system.
                 if (effectiveTimeZone == null) {
                     val systemTz = TimeZone.getDefault()
@@ -349,7 +369,7 @@ class PrayerViewModel(application: Application) : AndroidViewModel(application) 
                         Log.w("PrayerViewModel", "Timezone is NULL and far from system. Using estimated: $gmtId")
                         effectiveTimeZone = TimeZone.getTimeZone(gmtId)
                     }
-
+                
                     // Trigger background fetch to get precise timezone ID (e.g. "Europe/Berlin")
                     fetchAndSaveRealTimeZone(latitude, longitude)
                 } 
