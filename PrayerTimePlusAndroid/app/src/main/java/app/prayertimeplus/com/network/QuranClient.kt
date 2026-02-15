@@ -104,11 +104,6 @@ class QuranClient {
         fetchJson(urlString) { it }
     }
 
-    suspend fun fetchFullArabic(): JSONObject? = withContext(Dispatchers.IO) {
-        val urlString = "$BASE_URL/api/arabic1.json"
-        fetchJson(urlString) { it }
-    }
-
     suspend fun downloadTranslation(translationId: String, filetype: String): String? = withContext(Dispatchers.IO) {
         val urlString = "$BASE_URL/api/translations/download/$translationId/$filetype"
         urlString

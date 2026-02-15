@@ -34,62 +34,52 @@ class QuranRepository(context: Context) {
         return client.downloadTranslation(id, filetype)
     }
 
-    private suspend fun ensureArabicBase(): Map<String, String> {
+    private suspend fun ensureArabicBase(): Boolean {
         val count = dbHelper.getTranslationVerseCount("arabic_base")
         if (count >= 6236) {
-            // Already have it in memory/DB, just return empty map if we don't want to load all 6000 verses here
-            // But for merging, loading it once is fast enough
-            val baseList = dbHelper.getVersesForSurah(-1, "arabic_base") // Assuming -1 means all if implemented, or we fetch all
-            // Actually, let's load it on demand or specialized fetch
-            return emptyMap() 
+            Log.i("QuranRepository", "Arabic base already cached (count: $count).")
+            return true 
         }
 
-        Log.i("QuranRepository", "Arabic base missing or incomplete ($count). Downloading...")
-        val json = client.fetchFullArabic() ?: return emptyMap()
-        val verses = mutableListOf<QuranVerseEntity>()
-        val arabicMap = mutableMapOf<String, String>()
-
-        if (json.has("sura")) {
-            val suraObj = json.getJSONObject("sura")
-            val suraKeys = suraObj.keys()
-            while (suraKeys.hasNext()) {
-                val suraNumStr = suraKeys.next()
-                val suraNum = suraNumStr.toInt()
-                val ayaContainer = suraObj.getJSONObject(suraNumStr)
-                if (ayaContainer.has("aya")) {
-                    val ayaObj = ayaContainer.getJSONObject("aya")
-                    val ayaKeys = ayaObj.keys()
-                    while (ayaKeys.hasNext()) {
-                        val ayaNumStr = ayaKeys.next()
-                        val ayaNum = ayaNumStr.toInt()
-                        val text = ayaObj.getString(ayaNumStr)
-                        arabicMap["$suraNum:$ayaNum"] = text
-                        verses.add(
-                            QuranVerseEntity(suraNum, ayaNum, text, "", "arabic_base", null)
-                        )
-                    }
-                }
-            }
+        Log.i("QuranRepository", "Arabic base missing or incomplete ($count). Starting surah-by-surah download...")
+        for (sura in 1..114) {
+            if (dbHelper.hasSurah(sura, "arabic_base")) continue
+            
+            Log.d("QuranRepository", "Downloading Arabic base for Surah $sura/114...")
+            val verses = client.getSurahArabic(sura)
             if (verses.isNotEmpty()) {
-                Log.i("QuranRepository", "Bulk inserting ${verses.size} Arabic verses")
-                dbHelper.bulkInsertVerses(verses)
+                val entities = verses.map { 
+                    QuranVerseEntity(it.sura, it.aya, it.text, "", "arabic_base", it.footnotes)
+                }
+                dbHelper.bulkInsertVerses(entities)
+            } else {
+                Log.e("QuranRepository", "Failed to fetch Arabic text for Surah $sura. Aborting.")
+                return false
             }
         }
-        return arabicMap
+        return true
     }
 
     private fun getArabicBaseMap(): Map<String, String> {
-        val allBase = dbHelper.getVersesForSurah(-1, "arabic_base") // We need to support -1 for all
+        val allBase = dbHelper.getVersesForSurah(-1, "arabic_base")
+        Log.i("QuranRepository", "Loading Arabic base map from DB. Found ${allBase.size} verses.")
         return allBase.associateBy({ "${it.sura}:${it.aya}" }, { it.arabicText })
     }
 
     suspend fun downloadFullTranslation(id: String): Boolean = withContext(Dispatchers.IO) {
         Log.i("QuranRepository", "Starting download for translation: $id")
         try {
-            // 1. Ensure we have Arabic base first
-            var arabicMap = ensureArabicBase()
+            // 1. Ensure we have Arabic base first (surah by surah if needed)
+            val arabicReady = ensureArabicBase()
+            if (!arabicReady) {
+                Log.e("QuranRepository", "ERROR: Arabic base could not be prepared! Aborting translation download for $id.")
+                return@withContext false
+            }
+            
+            val arabicMap = getArabicBaseMap()
             if (arabicMap.isEmpty()) {
-                arabicMap = getArabicBaseMap()
+                Log.e("QuranRepository", "ERROR: Arabic base map is empty after ensure! Aborting translation download for $id.")
+                return@withContext false
             }
 
             // 2. Fetch Translation
