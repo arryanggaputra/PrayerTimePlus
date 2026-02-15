@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import app.prayertimeplus.com.data.QuranRepository
 import app.prayertimeplus.com.data.QuranVerseEntity
 import app.prayertimeplus.com.network.TranslationItem
+import app.prayertimeplus.com.utils.PrayerPreferences
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -29,8 +30,11 @@ class QuranViewModel(application: Application) : AndroidViewModel(application) {
     private val _currentVersesMap = MutableStateFlow<Map<Int, List<QuranVerseEntity>>>(emptyMap())
     val currentVersesMap: StateFlow<Map<Int, List<QuranVerseEntity>>> = _currentVersesMap.asStateFlow()
 
-    private val _selectedTranslationIds = MutableStateFlow<List<String>>(listOf("english_sahih")) 
+    private val _selectedTranslationIds = MutableStateFlow<List<String>>(emptyList()) 
     val selectedTranslationIds: StateFlow<List<String>> = _selectedTranslationIds.asStateFlow()
+
+    private val _lastReadSurah = MutableStateFlow<Int?>(null)
+    val lastReadSurah: StateFlow<Int?> = _lastReadSurah.asStateFlow()
     
     private val _isLoading = MutableStateFlow(false)
     val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
@@ -47,6 +51,8 @@ class QuranViewModel(application: Application) : AndroidViewModel(application) {
     private var currentSura: Int? = null
 
     init {
+        _selectedTranslationIds.value = PrayerPreferences.getQuranSelectedTranslations(application)
+        _lastReadSurah.value = PrayerPreferences.getQuranLastReadSurah(application)
         loadTranslations()
     }
 
@@ -73,11 +79,14 @@ class QuranViewModel(application: Application) : AndroidViewModel(application) {
             current.add(id)
         }
         _selectedTranslationIds.value = current
+        PrayerPreferences.saveQuranSelectedTranslations(getApplication(), current)
         currentSura?.let { loadSurah(it) }
     }
 
     fun loadSurah(sura: Int, fromAya: Int? = null, toAya: Int? = null) {
         currentSura = sura
+        _lastReadSurah.value = sura
+        PrayerPreferences.saveQuranLastReadSurah(getApplication(), sura)
         viewModelScope.launch {
             _isLoading.value = true
             _errorMessage.value = null

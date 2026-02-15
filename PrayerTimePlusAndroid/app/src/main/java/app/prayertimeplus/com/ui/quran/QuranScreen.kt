@@ -32,7 +32,14 @@ fun QuranScreen(
     val scope = rememberCoroutineScope()
     val uriHandler = LocalUriHandler.current
     val snackbarHostState = remember { SnackbarHostState() }
-    var selectedSurahIndex by remember { mutableStateOf<Int?>(null) } // 0-based index from list -> Sura # is index+1
+    val lastReadSurah by viewModel.lastReadSurah.collectAsState()
+    var selectedSurahIndex by remember { mutableStateOf<Int?>(null) } 
+
+    LaunchedEffect(lastReadSurah) {
+        if (selectedSurahIndex == null && lastReadSurah != null) {
+            selectedSurahIndex = lastReadSurah!! - 1
+        }
+    }
 
     LaunchedEffect(Unit) {
         viewModel.uiEvent.collect { event ->

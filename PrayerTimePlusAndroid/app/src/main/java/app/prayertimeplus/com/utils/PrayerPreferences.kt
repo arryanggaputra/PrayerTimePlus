@@ -264,4 +264,26 @@ object PrayerPreferences {
     fun saveQuranEnabled(context: Context, enabled: Boolean) {
         getPreferences(context).edit().putBoolean(KEY_QURAN_ENABLED, enabled).apply()
     }
+
+    // Quran Preferences
+    private const val KEY_QURAN_SELECTED_TRANSLATIONS = "quran_selected_translations"
+    private const val KEY_QURAN_LAST_READ_SURAH = "quran_last_read_surah"
+
+    fun getQuranSelectedTranslations(context: Context): List<String> {
+        val stored = getPreferences(context).getString(KEY_QURAN_SELECTED_TRANSLATIONS, null)
+        return if (stored.isNullOrEmpty()) listOf("indonesian_ministry") else stored.split(",")
+    }
+
+    fun saveQuranSelectedTranslations(context: Context, ids: List<String>) {
+        getPreferences(context).edit().putString(KEY_QURAN_SELECTED_TRANSLATIONS, ids.joinToString(",")).apply()
+    }
+
+    fun getQuranLastReadSurah(context: Context): Int? {
+        val surah = getPreferences(context).getInt(KEY_QURAN_LAST_READ_SURAH, -1)
+        return if (surah == -1) null else surah
+    }
+
+    fun saveQuranLastReadSurah(context: Context, surahNumber: Int) {
+        getPreferences(context).edit().putInt(KEY_QURAN_LAST_READ_SURAH, surahNumber).apply()
+    }
 }
