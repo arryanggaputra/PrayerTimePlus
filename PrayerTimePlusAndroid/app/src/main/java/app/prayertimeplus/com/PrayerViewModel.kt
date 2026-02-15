@@ -61,6 +61,9 @@ class PrayerViewModel(application: Application) : AndroidViewModel(application) 
 
     // Flag to track if location has been fetched before
     private var hasLocationBeenFetched = false
+    
+    // Job for cancellation
+    private var calculationJob: kotlinx.coroutines.Job? = null
 
     // Cache raw timings to allow re-applying corrections without network call
     private var cachedRawTimings: Map<String, String>? = null
@@ -315,7 +318,9 @@ class PrayerViewModel(application: Application) : AndroidViewModel(application) 
         // Fetch Hijri date in parallel
         fetchHijriDate()
 
-        viewModelScope.launch {
+        // Cancel previous calculation if it's still running
+        calculationJob?.cancel()
+        calculationJob = viewModelScope.launch {
             _isLoading.value = true
             _errorMessage.value = null
             Log.i("PrayerViewModel", "Starting offline calculation for lat=$latitude, lon=$longitude, explicitTZ=$explicitTimezoneId")
@@ -346,7 +351,7 @@ class PrayerViewModel(application: Application) : AndroidViewModel(application) 
                     }
                 }
                 
-                // 2. If null, we need to guess or usage system.
+                // 2. If null, we need to guess or use system.
                 if (effectiveTimeZone == null) {
                     val systemTz = TimeZone.getDefault()
                     val systemOffsetMillis = systemTz.rawOffset
@@ -358,7 +363,7 @@ class PrayerViewModel(application: Application) : AndroidViewModel(application) 
                     val diffHours = Math.abs(systemOffsetMillis - estimatedOffsetMillis) / 3600000.0
                     
                     if (diffHours < 2.0) {
-                        // If the target is within ~2 timezones of the device, it's safer/better to usage the System TimeZone 
+                        // If the target is within ~2 timezones of the device, it's safer/better to use the System TimeZone 
                         // (it handles DST and political rules better than raw GMT).
                         // e.g. User in Jakarta (GMT+7) searching for Surabaya (GMT+7).
                         Log.i("PrayerViewModel", "Target location roughly matches System Timezone. Using System Default: ${systemTz.id}")
@@ -424,6 +429,9 @@ class PrayerViewModel(application: Application) : AndroidViewModel(application) 
                     _errorMessage.value = "Failed to calculate prayer times"
                 }
 
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                Log.i("PrayerViewModel", "Calculation cancelled")
+                throw e
             } catch (e: Exception) {
                 Log.e("PrayerViewModel", "Failed to calculate", e)
                 _prayers.value = emptyList()
@@ -531,8 +539,6 @@ class PrayerViewModel(application: Application) : AndroidViewModel(application) 
         }
         _prayers.value = listItems
         
-        _prayers.value = listItems
-        
         // Schedule notifications for Today + Next 9 Days (Total 10 Days)
         scheduleFutureNotifications(10)
         
@@ -611,6 +617,13 @@ class PrayerViewModel(application: Application) : AndroidViewModel(application) 
             var minute = parts[1].toInt()
 
             val correction = PrayerPreferences.getCorrection(getApplication(), prayerName)
+            if (correction != 0) {
+                 Log.i("PrayerViewModel", "Applying CORRECTION to $prayerName: $originalTime + $correction min")
+            } else {
+                 // Log at debug level to confirm no correction
+                 Log.d("PrayerViewModel", "No CORRECTION for $prayerName: $originalTime")
+            }
+            
             if (correction == 0) return originalTime
 
             val cal = Calendar.getInstance()
@@ -621,7 +634,9 @@ class PrayerViewModel(application: Application) : AndroidViewModel(application) 
             val newHour = cal.get(Calendar.HOUR_OF_DAY)
             val newMinute = cal.get(Calendar.MINUTE)
 
-            return String.format(Locale.getDefault(), "%02d:%02d", newHour, newMinute)
+            val result = String.format(Locale.getDefault(), "%02d:%02d", newHour, newMinute)
+            Log.i("PrayerViewModel", "Correction Result for $prayerName: $originalTime -> $result")
+            return result
         } catch (e: Exception) {
             return originalTime
         }

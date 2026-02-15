@@ -525,7 +525,7 @@ fun PrayerRow(prayer: PrayerItem, isNext: Boolean, isPast: Boolean, isCurrent: B
 
     // Log when this row is rendered/recomposed
     androidx.compose.runtime.SideEffect {
-        android.util.Log.d("PrayerRow", "Rendering Row: ${prayer.name} - ${prayer.timeText} (Current: $isCurrent)")
+        android.util.Log.i("PrayerRow", "Rendering Row: ${prayer.name} - ${prayer.timeText} (Current: $isCurrent)")
     }
 
     Row(modifier = Modifier
