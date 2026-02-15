@@ -9,6 +9,7 @@ import kotlinx.coroutines.withContext
 
 class QuranRepository(context: Context) {
 
+
     private val dbHelper = QuranDatabaseHelper(context)
     private val client = QuranClient()
 
@@ -33,9 +34,65 @@ class QuranRepository(context: Context) {
         return client.downloadTranslation(id, filetype)
     }
 
+    private suspend fun ensureArabicBase(): Map<String, String> {
+        val count = dbHelper.getTranslationVerseCount("arabic_base")
+        if (count >= 6236) {
+            // Already have it in memory/DB, just return empty map if we don't want to load all 6000 verses here
+            // But for merging, loading it once is fast enough
+            val baseList = dbHelper.getVersesForSurah(-1, "arabic_base") // Assuming -1 means all if implemented, or we fetch all
+            // Actually, let's load it on demand or specialized fetch
+            return emptyMap() 
+        }
+
+        Log.i("QuranRepository", "Arabic base missing or incomplete ($count). Downloading...")
+        val json = client.fetchFullArabic() ?: return emptyMap()
+        val verses = mutableListOf<QuranVerseEntity>()
+        val arabicMap = mutableMapOf<String, String>()
+
+        if (json.has("sura")) {
+            val suraObj = json.getJSONObject("sura")
+            val suraKeys = suraObj.keys()
+            while (suraKeys.hasNext()) {
+                val suraNumStr = suraKeys.next()
+                val suraNum = suraNumStr.toInt()
+                val ayaContainer = suraObj.getJSONObject(suraNumStr)
+                if (ayaContainer.has("aya")) {
+                    val ayaObj = ayaContainer.getJSONObject("aya")
+                    val ayaKeys = ayaObj.keys()
+                    while (ayaKeys.hasNext()) {
+                        val ayaNumStr = ayaKeys.next()
+                        val ayaNum = ayaNumStr.toInt()
+                        val text = ayaObj.getString(ayaNumStr)
+                        arabicMap["$suraNum:$ayaNum"] = text
+                        verses.add(
+                            QuranVerseEntity(suraNum, ayaNum, text, "", "arabic_base", null)
+                        )
+                    }
+                }
+            }
+            if (verses.isNotEmpty()) {
+                Log.i("QuranRepository", "Bulk inserting ${verses.size} Arabic verses")
+                dbHelper.bulkInsertVerses(verses)
+            }
+        }
+        return arabicMap
+    }
+
+    private fun getArabicBaseMap(): Map<String, String> {
+        val allBase = dbHelper.getVersesForSurah(-1, "arabic_base") // We need to support -1 for all
+        return allBase.associateBy({ "${it.sura}:${it.aya}" }, { it.arabicText })
+    }
+
     suspend fun downloadFullTranslation(id: String): Boolean = withContext(Dispatchers.IO) {
         Log.i("QuranRepository", "Starting download for translation: $id")
         try {
+            // 1. Ensure we have Arabic base first
+            var arabicMap = ensureArabicBase()
+            if (arabicMap.isEmpty()) {
+                arabicMap = getArabicBaseMap()
+            }
+
+            // 2. Fetch Translation
             val json = client.fetchFullTranslation(id)
             if (json == null) {
                 Log.e("QuranRepository", "Failed to fetch translation JSON for $id")
@@ -59,14 +116,16 @@ class QuranRepository(context: Context) {
                             val ayaNum = ayaNumStr.toInt()
                             val text = ayaObj.getString(ayaNumStr)
                             
+                            val arabic = arabicMap["$suraNum:$ayaNum"] ?: ""
+                            
                             verses.add(
                                 QuranVerseEntity(
                                     sura = suraNum,
                                     aya = ayaNum,
-                                    arabicText = "", 
+                                    arabicText = arabic, 
                                     translationText = text,
                                     translationId = id,
-                                    footnotes = null // Nested format doesn't seem to have footnotes here
+                                    footnotes = null
                                 )
                             )
                         }
@@ -79,16 +138,24 @@ class QuranRepository(context: Context) {
                     dbHelper.updateDownloadStatus(id, true)
                     Log.i("QuranRepository", "Successfully downloaded and stored translation $id")
                     return@withContext true
-                } else {
-                    Log.w("QuranRepository", "No verses found in JSON for $id")
                 }
-            } else {
-                Log.e("QuranRepository", "JSON schema mismatch: missing 'sura' object for $id")
             }
             false
         } catch (e: Exception) {
             Log.e("QuranRepository", "Exception during download/storage of $id", e)
             false
+        }
+    }
+
+
+    suspend fun isSurahDownloaded(sura: Int, translationIds: List<String>): Boolean {
+        return withContext(Dispatchers.IO) {
+            if (translationIds.isEmpty()) return@withContext false
+            for (id in translationIds) {
+                val exists = dbHelper.hasSurah(sura, id)
+                if (!exists) return@withContext false
+            }
+            true
         }
     }
 
@@ -108,12 +175,28 @@ class QuranRepository(context: Context) {
             if (filtered.isNotEmpty()) {
                 // Check if Arabic text is missing (e.g., after a full translation download)
                 if (filtered.any { it.arabicText.isBlank() }) {
+                    Log.i("QuranRepository", "Localized Arabic text missing for Surah $sura. Checking local base...")
+                    val localArabic = dbHelper.getVersesForSurah(sura, "arabic_base")
+                    
+                    if (localArabic.size >= filtered.size) {
+                        val updated = filtered.map { verse ->
+                            if (verse.arabicText.isBlank()) {
+                                val arabic = localArabic.find { it.aya == verse.aya }?.arabicText ?: ""
+                                verse.copy(arabicText = arabic)
+                            } else verse
+                        }
+                        // Optional: update DB to save the merge
+                        dbHelper.bulkInsertVerses(updated)
+                        return@withContext updated
+                    }
+
+                    // Fallback to network if local base also missing
+                    Log.i("QuranRepository", "Local Arabic base also missing for Surah $sura. Fetching from network...")
                     val arabicList = client.getSurahArabic(sura)
                     val updated = filtered.map { verse ->
                         if (verse.arabicText.isBlank()) {
                             val arabic = arabicList.find { it.aya == verse.aya }?.text ?: ""
                             val newVerse = verse.copy(arabicText = arabic)
-                            // Update DB with merged arabic text
                             dbHelper.insertVerse(
                                 newVerse.sura, newVerse.aya, newVerse.arabicText, 
                                 newVerse.translationText, newVerse.translationId, newVerse.footnotes
@@ -148,6 +231,18 @@ class QuranRepository(context: Context) {
             }
 
             merged
+        }
+    }
+
+    suspend fun getTotalVersesCount(): Int {
+        return withContext(Dispatchers.IO) {
+            dbHelper.getVersesCount()
+        }
+    }
+
+    suspend fun clearAllVerses() {
+        return withContext(Dispatchers.IO) {
+            dbHelper.clearVerses()
         }
     }
 }

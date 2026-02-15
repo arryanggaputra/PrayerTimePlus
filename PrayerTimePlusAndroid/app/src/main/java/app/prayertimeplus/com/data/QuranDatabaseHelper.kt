@@ -179,18 +179,24 @@ class QuranDatabaseHelper(context: Context) : SQLiteOpenHelper(context, DATABASE
     fun getVersesForSurah(sura: Int, translationId: String): List<QuranVerseEntity> {
         val db = readableDatabase
         val verses = mutableListOf<QuranVerseEntity>()
-        val selection = "$COLUMN_SURA = ? AND $COLUMN_TRANSLATION_ID = ?"
-        val selectionArgs = arrayOf(sura.toString(), translationId)
-        val orderBy = "$COLUMN_AYA ASC"
+        
+        val (selection, selectionArgs) = if (sura == -1) {
+            "$COLUMN_TRANSLATION_ID = ?" to arrayOf(translationId)
+        } else {
+            "$COLUMN_SURA = ? AND $COLUMN_TRANSLATION_ID = ?" to arrayOf(sura.toString(), translationId)
+        }
+        
+        val orderBy = "$COLUMN_SURA ASC, $COLUMN_AYA ASC"
 
         val cursor = db.query(TABLE_VERSES, null, selection, selectionArgs, null, null, orderBy)
         with(cursor) {
             while (moveToNext()) {
+                val sNum = getInt(getColumnIndexOrThrow(COLUMN_SURA))
                 val aya = getInt(getColumnIndexOrThrow(COLUMN_AYA))
                 val arabic = getString(getColumnIndexOrThrow(COLUMN_TEXT_ARABIC))
                 val translation = getString(getColumnIndexOrThrow(COLUMN_TEXT_TRANSLATION))
                 val footnotes = getString(getColumnIndexOrThrow(COLUMN_FOOTNOTES))
-                verses.add(QuranVerseEntity(sura, aya, arabic, translation, translationId, footnotes))
+                verses.add(QuranVerseEntity(sNum, aya, arabic, translation, translationId, footnotes))
             }
         }
         cursor.close()
@@ -199,15 +205,50 @@ class QuranDatabaseHelper(context: Context) : SQLiteOpenHelper(context, DATABASE
     
     fun hasSurah(sura: Int, translationId: String): Boolean {
         val db = readableDatabase
-        val selection = "$COLUMN_SURA = ? AND $COLUMN_TRANSLATION_ID = ?"
-        val selectionArgs = arrayOf(sura.toString(), translationId)
-        val cursor = db.query(TABLE_VERSES, arrayOf("COUNT(*)"), selection, selectionArgs, null, null, null)
+        val cursor = db.rawQuery("SELECT COUNT(*) FROM $TABLE_VERSES WHERE $COLUMN_SURA = ? AND $COLUMN_TRANSLATION_ID = ?", arrayOf(sura.toString(), translationId))
         var count = 0
         if (cursor.moveToFirst()) {
             count = cursor.getInt(0)
         }
         cursor.close()
-        return count > 0 // Simplistic check; assumes getting *some* verses means we have it. Ideally check count vs expected.
+        return count > 0 
+    }
+
+    fun getTranslationVerseCount(translationId: String): Int {
+        val db = readableDatabase
+        val cursor = db.rawQuery("SELECT COUNT(*) FROM $TABLE_VERSES WHERE $COLUMN_TRANSLATION_ID = ?", arrayOf(translationId))
+        var count = 0
+        if (cursor.moveToFirst()) {
+            count = cursor.getInt(0)
+        }
+        cursor.close()
+        return count
+    }
+
+    fun getVersesCount(): Int {
+        val db = readableDatabase
+        val cursor = db.rawQuery("SELECT COUNT(*) FROM $TABLE_VERSES", null)
+        var count = 0
+        if (cursor.moveToFirst()) {
+            count = cursor.getInt(0)
+        }
+        cursor.close()
+        return count
+    }
+
+    fun clearVerses() {
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            db.delete(TABLE_VERSES, null, null)
+            val values = ContentValues().apply {
+                put(COLUMN_IS_DOWNLOADED, 0)
+            }
+            db.update(TABLE_TRANSLATIONS, values, null, null)
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
     }
 }
 

@@ -67,6 +67,7 @@ fun MainScreen(
     onQuranToggled: (Boolean) -> Unit = {}
 ) {
     var selectedTab by remember  { mutableStateOf(AppScreen.PRAYER_TIMES) }
+    var isQuranDetailActive by remember { mutableStateOf(false) }
     val view = LocalView.current
     
     // Reset tab if Quran disabled while selected
@@ -94,44 +95,46 @@ fun MainScreen(
         Scaffold (
             modifier = modifier,
             bottomBar = {
-                val colors = MaterialTheme.colorScheme
-                NavigationBar (
-                    containerColor = Color.White,
-                    tonalElevation = 8.dp
-                ) {
-                    val screens = if (isQuranEnabled) AppScreen.entries else AppScreen.entries.filter { it != AppScreen.QURAN }
-                    
-                    screens.forEach { screen ->
-                        val isSelected = selectedTab == screen
-                        NavigationBarItem(
-                            icon = {
-                                Icon(
-                                    imageVector = screen.icon,
-                                    contentDescription = screen.title
+                if (!(selectedTab == AppScreen.QURAN && isQuranDetailActive)) {
+                    val colors = MaterialTheme.colorScheme
+                    NavigationBar (
+                        containerColor = Color.White,
+                        tonalElevation = 8.dp
+                    ) {
+                        val screens = if (isQuranEnabled) AppScreen.entries else AppScreen.entries.filter { it != AppScreen.QURAN }
+                        
+                        screens.forEach { screen ->
+                            val isSelected = selectedTab == screen
+                            NavigationBarItem(
+                                icon = {
+                                    Icon(
+                                        imageVector = screen.icon,
+                                        contentDescription = screen.title
+                                    )
+                                },
+                                label = {
+                                    Text(
+                                        text = screen.title,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = if (isSelected) androidx.compose.ui.text.font.FontWeight.Bold else androidx.compose.ui.text.font.FontWeight.Normal
+                                    )
+                                },
+                                selected = isSelected,
+                                onClick = {
+                                    selectedTab = screen
+                                    if (screen == AppScreen.PRAYER_TIMES) {
+                                        onRetry()
+                                    }
+                                },
+                                colors = NavigationBarItemDefaults.colors(
+                                    selectedIconColor = colors.primary,
+                                    selectedTextColor = colors.primary,
+                                    indicatorColor = colors.primary.copy(alpha = 0.1f),
+                                    unselectedIconColor = Color.Gray,
+                                    unselectedTextColor = Color.Gray
                                 )
-                            },
-                            label = {
-                                Text(
-                                    text = screen.title,
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = if (isSelected) androidx.compose.ui.text.font.FontWeight.Bold else androidx.compose.ui.text.font.FontWeight.Normal
-                                )
-                            },
-                            selected = isSelected,
-                            onClick = {
-                                selectedTab = screen
-                                if (screen == AppScreen.PRAYER_TIMES) {
-                                    onRetry()
-                                }
-                            },
-                            colors = NavigationBarItemDefaults.colors(
-                                selectedIconColor = colors.primary,
-                                selectedTextColor = colors.primary,
-                                indicatorColor = colors.primary.copy(alpha = 0.1f),
-                                unselectedIconColor = Color.Gray,
-                                unselectedTextColor = Color.Gray
                             )
-                        )
+                        }
                     }
                 }
             }
@@ -173,7 +176,8 @@ fun MainScreen(
                     QuranScreen(
                         modifier = Modifier
                             .fillMaxSize()
-                            .padding(bottom = paddingValues.calculateBottomPadding())
+                            .padding(bottom = paddingValues.calculateBottomPadding()),
+                        onDetailVisibilityChanged = { isQuranDetailActive = it }
                     )
                 }
                 AppScreen.SETTINGS -> {

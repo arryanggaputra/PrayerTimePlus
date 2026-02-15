@@ -22,7 +22,7 @@ sealed class QuranUiEvent {
 
 class QuranViewModel(application: Application) : AndroidViewModel(application) {
     
-    private val repository = QuranRepository(application)
+    private val repository: QuranRepository = QuranRepository(application)
 
     private val _translations = MutableStateFlow<List<TranslationItem>>(emptyList())
     val translations: StateFlow<List<TranslationItem>> = _translations.asStateFlow()
@@ -54,6 +54,7 @@ class QuranViewModel(application: Application) : AndroidViewModel(application) {
         _selectedTranslationIds.value = PrayerPreferences.getQuranSelectedTranslations(application)
         _lastReadSurah.value = PrayerPreferences.getQuranLastReadSurah(application)
         loadTranslations()
+        refreshDownloadStatus()
     }
 
     private fun loadTranslations() {
@@ -80,7 +81,36 @@ class QuranViewModel(application: Application) : AndroidViewModel(application) {
         }
         _selectedTranslationIds.value = current
         PrayerPreferences.saveQuranSelectedTranslations(getApplication(), current)
+        refreshDownloadStatus()
         currentSura?.let { loadSurah(it) }
+    }
+
+    fun clearQuranCache() {
+        viewModelScope.launch {
+            try {
+                _isLoading.value = true
+                repository.clearAllVerses()
+                loadTranslations() // Refresh the translations list to update 'isDownloaded' status
+                refreshDownloadStatus()
+                _uiEvent.emit(QuranUiEvent.ShowMessage("Quran cache cleared."))
+            } catch (e: Exception) {
+                Log.e("QuranViewModel", "clearQuranCache error", e)
+                _errorMessage.value = "Failed to clear cache."
+            } finally {
+                _isLoading.value = false
+            }
+        }
+    }
+
+    fun refreshDownloadStatus() {
+        viewModelScope.launch {
+            try {
+                val totalVerses = repository.getTotalVersesCount()
+                Log.d("QuranViewModel", "refreshDownloadStatus: Total verses in DB: $totalVerses")
+            } catch (e: Exception) {
+                Log.e("QuranViewModel", "refreshDownloadStatus error", e)
+            }
+        }
     }
 
     fun loadSurah(sura: Int, fromAya: Int? = null, toAya: Int? = null) {

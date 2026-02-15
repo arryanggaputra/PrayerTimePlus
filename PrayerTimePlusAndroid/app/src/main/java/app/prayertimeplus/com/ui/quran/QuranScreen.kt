@@ -1,22 +1,26 @@
 package app.prayertimeplus.com.ui.quran
 
+import androidx.activity.compose.BackHandler
+
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import kotlinx.coroutines.launch
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
-import androidx.compose.material.icons.filled.Book
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.prayertimeplus.com.QuranViewModel
 import app.prayertimeplus.com.QuranUiEvent
@@ -26,9 +30,9 @@ import app.prayertimeplus.com.data.QuranVerseEntity
 @Composable
 fun QuranScreen(
     modifier: Modifier = Modifier,
-    viewModel: QuranViewModel = viewModel()
+    viewModel: QuranViewModel = viewModel(),
+    onDetailVisibilityChanged: (Boolean) -> Unit = {}
 ) {
-    val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
     val scope = rememberCoroutineScope()
     val uriHandler = LocalUriHandler.current
     val snackbarHostState = remember { SnackbarHostState() }
@@ -36,9 +40,14 @@ fun QuranScreen(
     var selectedSurahIndex by remember { mutableStateOf<Int?>(null) } 
 
     LaunchedEffect(lastReadSurah) {
-        if (selectedSurahIndex == null && lastReadSurah != null) {
-            selectedSurahIndex = lastReadSurah!! - 1
+        val lastRead = lastReadSurah
+        if (selectedSurahIndex == null && lastRead != null) {
+            selectedSurahIndex = lastRead - 1
         }
+    }
+
+    LaunchedEffect(selectedSurahIndex) {
+        onDetailVisibilityChanged(selectedSurahIndex != null)
     }
 
     LaunchedEffect(Unit) {
@@ -50,44 +59,25 @@ fun QuranScreen(
         }
     }
 
-    ModalNavigationDrawer(
-        drawerState = drawerState,
-        drawerContent = {
-            ModalDrawerSheet {
-                Spacer(Modifier.height(12.dp))
-                Text(
-                    "Select Surah",
-                    modifier = Modifier.padding(16.dp),
-                    style = MaterialTheme.typography.titleLarge
-                )
-                HorizontalDivider()
-                LazyColumn(modifier = Modifier.fillMaxSize()) {
-                    itemsIndexed(SurahData.surahs) { index, name ->
-                        NavigationDrawerItem(
-                            label = { Text("${index + 1}. $name") },
-                            selected = selectedSurahIndex == index,
-                            onClick = {
-                                selectedSurahIndex = index
-                                scope.launch { drawerState.close() }
-                            },
-                            modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding)
-                        )
-                    }
-                }
-            }
+    if (selectedSurahIndex != null) {
+        BackHandler {
+            selectedSurahIndex = null
         }
-    ) {
-        if (selectedSurahIndex != null) {
-            val surahNumber = selectedSurahIndex!! + 1
+    }
+
+    Box(modifier = modifier) {
+        val safeIndex = selectedSurahIndex
+        if (safeIndex != null) {
+            val surahNumber = safeIndex + 1
             QuranDetailView(
                 surahNumber = surahNumber,
-                surahName = SurahData.surahs[selectedSurahIndex!!],
+                surahName = SurahData.surahs[safeIndex],
                 viewModel = viewModel,
-                onBack = { selectedSurahIndex = null },
-                onOpenDrawer = { scope.launch { drawerState.open() } }
+                onBack = { selectedSurahIndex = null }
             )
         } else {
             QuranListView(
+                viewModel = viewModel,
                 onSurahClick = { index -> selectedSurahIndex = index }
             )
         }
@@ -98,35 +88,88 @@ fun QuranScreen(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
+fun SurahListContent(
+    searchQuery: String,
+    onSurahClick: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+    selectedSurahIndex: Int? = null
+) {
+    val filteredSurahs = remember(searchQuery) {
+        SurahData.surahs.mapIndexed { index, name -> index to name }
+            .filter { it.second.contains(searchQuery, ignoreCase = true) }
+    }
+
+    LazyColumn(modifier = modifier.fillMaxSize()) {
+        items(filteredSurahs) { (originalIndex, name) ->
+            ListItem(
+                headlineContent = { Text(text = "${originalIndex + 1}. $name") },
+                modifier = Modifier.clickable { onSurahClick(originalIndex) },
+                leadingContent = {
+                    Icon(Icons.Default.Book, contentDescription = null)
+                },
+                colors = if (selectedSurahIndex == originalIndex) {
+                    ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f))
+                } else ListItemDefaults.colors(),
+                trailingContent = {
+                    Icon(Icons.Default.ChevronRight, contentDescription = null)
+                }
+            )
+            HorizontalDivider()
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
 fun QuranListView(
+    viewModel: QuranViewModel,
     onSurahClick: (Int) -> Unit
 ) {
+    var searchQuery by remember { mutableStateOf("") }
+    var showTranslationModal by remember { mutableStateOf(false) }
+    val translations by viewModel.translations.collectAsState()
+    val selectedTranslationIds by viewModel.selectedTranslationIds.collectAsState()
+    val downloadingIds by viewModel.downloadingIds.collectAsState()
+
+    if (showTranslationModal) {
+        TranslationModal(
+            translations = translations,
+            selectedIds = selectedTranslationIds,
+            downloadingIds = downloadingIds,
+            onToggle = { viewModel.toggleTranslation(it) },
+            onDownload = { viewModel.downloadTranslation(it) },
+            onResetCache = { viewModel.clearQuranCache() },
+            onDismiss = { showTranslationModal = false }
+        )
+    }
+
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = { Text("Al-Quran") },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                    titleContentColor = MaterialTheme.colorScheme.onPrimaryContainer
-                )
+            QuranHeader(
+                title = "Al-Quran",
+                actions = {
+                    IconButton(onClick = { showTranslationModal = true }) {
+                        Icon(Icons.Default.Settings, contentDescription = "Translations", tint = Color.White)
+                    }
+                }
             )
         }
     ) { padding ->
-        LazyColumn(
-            modifier = Modifier
-                .padding(padding)
-                .fillMaxSize()
-        ) {
-            itemsIndexed(SurahData.surahs) { index, name ->
-                ListItem(
-                    headlineContent = { Text(text = "${index + 1}. $name") },
-                    modifier = Modifier.clickable { onSurahClick(index) },
-                    leadingContent = {
-                        Icon(Icons.Default.Book, contentDescription = null)
-                    }
-                )
-                HorizontalDivider()
-            }
+        Column(modifier = Modifier.padding(padding)) {
+            OutlinedTextField(
+                value = searchQuery,
+                onValueChange = { searchQuery = it },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp),
+                placeholder = { Text("Search Surah...") },
+                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                singleLine = true
+            )
+            SurahListContent(
+                searchQuery = searchQuery,
+                onSurahClick = onSurahClick
+            )
         }
     }
 }
@@ -137,8 +180,7 @@ fun QuranDetailView(
     surahNumber: Int,
     surahName: String,
     viewModel: QuranViewModel,
-    onBack: () -> Unit,
-    onOpenDrawer: () -> Unit
+    onBack: () -> Unit
 ) {
     val versesMap by viewModel.currentVersesMap.collectAsState()
     val isLoading by viewModel.isLoading.collectAsState()
@@ -149,6 +191,20 @@ fun QuranDetailView(
 
     var showTranslationModal by remember { mutableStateOf(false) }
     var lastAyaLoaded by remember(surahNumber) { mutableStateOf(20) } // Initial chunk size
+    val listState = rememberLazyListState()
+
+    val shouldLoadMore = remember {
+        derivedStateOf {
+            val lastVisibleItem = listState.layoutInfo.visibleItemsInfo.lastOrNull()
+            lastVisibleItem != null && lastVisibleItem.index >= listState.layoutInfo.totalItemsCount - 3
+        }
+    }
+
+    LaunchedEffect(shouldLoadMore.value) {
+        if (shouldLoadMore.value && !isLoading) {
+            lastAyaLoaded += 20
+        }
+    }
 
     if (showTranslationModal) {
         TranslationModal(
@@ -157,6 +213,7 @@ fun QuranDetailView(
             downloadingIds = downloadingIds,
             onToggle = { viewModel.toggleTranslation(it) },
             onDownload = { viewModel.downloadTranslation(it) },
+            onResetCache = { viewModel.clearQuranCache() },
             onDismiss = { showTranslationModal = false }
         )
     }
@@ -167,21 +224,12 @@ fun QuranDetailView(
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = { Text(surahName) },
-                navigationIcon = {
-                    Row {
-                        IconButton(onClick = onBack) {
-                            Icon(Icons.Default.ArrowBack, contentDescription = "Back")
-                        }
-                        IconButton(onClick = onOpenDrawer) {
-                            Icon(Icons.Default.Menu, contentDescription = "Surah List")
-                        }
-                    }
-                },
+            QuranHeader(
+                title = surahName,
+                onBack = onBack,
                 actions = {
                     IconButton(onClick = { showTranslationModal = true }) {
-                        Icon(Icons.Default.Settings, contentDescription = "Translations")
+                        Icon(Icons.Default.Settings, contentDescription = "Translations", tint = Color.White)
                     }
                 }
             )
@@ -197,7 +245,10 @@ fun QuranDetailView(
                     modifier = Modifier.align(androidx.compose.ui.Alignment.Center)
                 )
             } else {
-                LazyColumn(modifier = Modifier.fillMaxSize()) {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    state = listState
+                ) {
                     val ayaList = versesMap.keys.toList().sorted()
                     items(ayaList) { aya ->
                         val versesForAya = versesMap[aya] ?: emptyList()
@@ -207,22 +258,15 @@ fun QuranDetailView(
                         }
                     }
                     
-                    item {
-                        Button(
-                            onClick = { lastAyaLoaded += 20 },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(16.dp),
-                            enabled = !isLoading
-                        ) {
-                            if (isLoading) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(24.dp),
-                                    color = MaterialTheme.colorScheme.onPrimary,
-                                    strokeWidth = 2.dp
-                                )
-                            } else {
-                                Text("Load More Verses")
+                    if (isLoading) {
+                        item {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(24.dp),
+                                contentAlignment = androidx.compose.ui.Alignment.Center
+                            ) {
+                                CircularProgressIndicator(modifier = Modifier.size(32.dp))
                             }
                         }
                     }
@@ -256,7 +300,7 @@ fun VerseItem(aya: Int, verses: List<QuranVerseEntity>) {
                     style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.fillMaxWidth()
                 )
-                if (!verse.footnotes.isNullOrBlank()) {
+                if (!verse.footnotes.isNullOrBlank() && verse.footnotes.trim().isNotEmpty()) {
                     Text(
                         text = "Footnote: ${verse.footnotes}",
                         style = MaterialTheme.typography.labelSmall,
@@ -277,6 +321,7 @@ fun TranslationModal(
     downloadingIds: Set<String>,
     onToggle: (String) -> Unit,
     onDownload: (String) -> Unit,
+    onResetCache: () -> Unit,
     onDismiss: () -> Unit
 ) {
     AlertDialog(
@@ -324,9 +369,70 @@ fun TranslationModal(
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Close")
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+            ) {
+                TextButton(
+                    onClick = {
+                        onResetCache()
+                        onDismiss()
+                    },
+                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
+                ) {
+                    Text("Reset Cache")
+                }
+                TextButton(onClick = onDismiss) {
+                    Text("Close")
+                }
             }
         }
     )
+}
+
+@Composable
+fun QuranHeader(
+    title: String,
+    onBack: (() -> Unit)? = null,
+    actions: @Composable RowScope.() -> Unit = {}
+) {
+    val colors = MaterialTheme.colorScheme
+    
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(
+                brush = Brush.linearGradient(
+                    colors = listOf(colors.primary, colors.secondary)
+                )
+            )
+            .statusBarsPadding()
+            .padding(horizontal = 4.dp, vertical = 8.dp)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(56.dp),
+            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+        ) {
+            if (onBack != null) {
+                IconButton(onClick = onBack) {
+                    Icon(Icons.Default.ArrowBack, contentDescription = "Back", tint = Color.White)
+                }
+            } else {
+                Spacer(modifier = Modifier.width(12.dp))
+            }
+            
+            Text(
+                text = title,
+                color = Color.White,
+                fontSize = 20.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.weight(1f)
+            )
+            
+            Row(content = actions)
+        }
+    }
 }
