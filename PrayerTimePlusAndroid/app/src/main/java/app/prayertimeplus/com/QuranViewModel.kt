@@ -1,6 +1,7 @@
 package app.prayertimeplus.com
 
 import android.app.Application
+import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import app.prayertimeplus.com.data.QuranRepository
@@ -9,7 +10,14 @@ import app.prayertimeplus.com.network.TranslationItem
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.launch
+
+sealed class QuranUiEvent {
+    data class OpenUrl(val url: String) : QuranUiEvent()
+    data class ShowMessage(val message: String) : QuranUiEvent()
+}
 
 class QuranViewModel(application: Application) : AndroidViewModel(application) {
     
@@ -18,17 +26,25 @@ class QuranViewModel(application: Application) : AndroidViewModel(application) {
     private val _translations = MutableStateFlow<List<TranslationItem>>(emptyList())
     val translations: StateFlow<List<TranslationItem>> = _translations.asStateFlow()
 
-    private val _currentVerses = MutableStateFlow<List<QuranVerseEntity>>(emptyList())
-    val currentVerses: StateFlow<List<QuranVerseEntity>> = _currentVerses.asStateFlow()
+    private val _currentVersesMap = MutableStateFlow<Map<Int, List<QuranVerseEntity>>>(emptyMap())
+    val currentVersesMap: StateFlow<Map<Int, List<QuranVerseEntity>>> = _currentVersesMap.asStateFlow()
 
-    private val _selectedTranslationId = MutableStateFlow("en.sahih") // Default
-    val selectedTranslationId: StateFlow<String> = _selectedTranslationId.asStateFlow()
+    private val _selectedTranslationIds = MutableStateFlow<List<String>>(listOf("english_sahih")) 
+    val selectedTranslationIds: StateFlow<List<String>> = _selectedTranslationIds.asStateFlow()
     
     private val _isLoading = MutableStateFlow(false)
     val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
 
     private val _errorMessage = MutableStateFlow<String?>(null)
     val errorMessage: StateFlow<String?> = _errorMessage.asStateFlow()
+
+    private val _uiEvent = MutableSharedFlow<QuranUiEvent>()
+    val uiEvent = _uiEvent.asSharedFlow()
+
+    private val _downloadingIds = MutableStateFlow<Set<String>>(emptySet())
+    val downloadingIds: StateFlow<Set<String>> = _downloadingIds.asStateFlow()
+
+    private var currentSura: Int? = null
 
     init {
         loadTranslations()
@@ -39,36 +55,75 @@ class QuranViewModel(application: Application) : AndroidViewModel(application) {
             try {
                 val list = repository.getAvailableTranslations()
                 _translations.value = list
-                // If current selected not in list, pick first
-                if (list.isNotEmpty() && list.none { it.id == _selectedTranslationId.value }) {
-                    _selectedTranslationId.value = list.first().id
+                // Ensure default exists in list if possible
+                if (list.isNotEmpty() && _selectedTranslationIds.value.isEmpty()) {
+                    _selectedTranslationIds.value = listOf(list.first().id)
                 }
             } catch (e: Exception) {
-                // error
+                _errorMessage.value = "Failed to load translations list."
             }
         }
     }
 
-    fun selectTranslation(id: String) {
-        _selectedTranslationId.value = id
-        // If we are viewing a surah, reload it with new translation?
-        // Logic handled in UI or by re-requesting.
+    fun toggleTranslation(id: String) {
+        val current = _selectedTranslationIds.value.toMutableList()
+        if (current.contains(id)) {
+            if (current.size > 1) current.remove(id)
+        } else {
+            current.add(id)
+        }
+        _selectedTranslationIds.value = current
+        currentSura?.let { loadSurah(it) }
     }
 
-    fun loadSurah(suraResult: Int) {
+    fun loadSurah(sura: Int, fromAya: Int? = null, toAya: Int? = null) {
+        currentSura = sura
         viewModelScope.launch {
             _isLoading.value = true
             _errorMessage.value = null
             try {
-                val verses = repository.getSurahVerses(suraResult, _selectedTranslationId.value)
-                if (verses.isEmpty()) {
-                     _errorMessage.value = "Failed to load Surah $suraResult. Verify internet connection."
+                val newMap = mutableMapOf<Int, MutableList<QuranVerseEntity>>()
+                val ids = _selectedTranslationIds.value
+                
+                for (id in ids) {
+                    val verses = repository.getSurahVerses(sura, id, fromAya, toAya)
+                    verses.forEach { verse ->
+                        newMap.getOrPut(verse.aya) { mutableListOf() }.add(verse)
+                    }
                 }
-                _currentVerses.value = verses
+                
+                // Sort by Aya number and convert to immutable map
+                _currentVersesMap.value = newMap.toSortedMap()
+                
+                if (newMap.isEmpty()) {
+                    _errorMessage.value = "Failed to load Surah $sura. Verify internet connection."
+                }
             } catch (e: Exception) {
                 _errorMessage.value = e.message
             } finally {
                 _isLoading.value = false
+            }
+        }
+    }
+
+    fun downloadTranslation(id: String) {
+        if (_downloadingIds.value.contains(id)) return
+        
+        viewModelScope.launch {
+            Log.i("QuranViewModel", "User initiated download for $id")
+            _downloadingIds.value += id
+            _uiEvent.emit(QuranUiEvent.ShowMessage("Downloading $id for offline use..."))
+            
+            val success = repository.downloadFullTranslation(id)
+            
+            _downloadingIds.value -= id
+            if (success) {
+                Log.i("QuranViewModel", "Download succeeded for $id")
+                _uiEvent.emit(QuranUiEvent.ShowMessage("Download complete: $id"))
+                loadTranslations() // Refresh list to update "isDownloaded" status
+            } else {
+                Log.e("QuranViewModel", "Download failed for $id")
+                _uiEvent.emit(QuranUiEvent.ShowMessage("Failed to download $id."))
             }
         }
     }

@@ -30,7 +30,10 @@ class QuranClient {
                              id = obj.optString("id"),
                              language = obj.optString("language"),
                              name = obj.optString("name_in_language", obj.optString("translator")),
-                             translator = obj.optString("translator")
+                             translator = obj.optString("translator"),
+                             name_in_language = obj.optString("name_in_language"),
+                             source = obj.optString("source"),
+                             isDownloaded = false // Will be updated from DB
                          )
                      )
                  }
@@ -39,8 +42,14 @@ class QuranClient {
         } ?: emptyList()
     }
 
-    suspend fun getSurahArabic(suraNumber: Int): List<VerseText> = withContext(Dispatchers.IO) {
-        val urlString = "$BASE_URL/api/quran/$suraNumber" // Spec: /api/quran/{sura} (removed .json)
+    suspend fun getSurahArabic(suraNumber: Int, fromAya: Int? = null, toAya: Int? = null): List<VerseText> = withContext(Dispatchers.IO) {
+        var urlString = "$BASE_URL/api/quran/$suraNumber"
+        val params = mutableListOf<String>()
+        if (fromAya != null) params.add("from_aya=$fromAya")
+        if (toAya != null) params.add("to_aya=$toAya")
+        if (params.isNotEmpty()) {
+            urlString += "?" + params.joinToString("&")
+        }
         fetchJson(urlString) { json ->
             val list = mutableListOf<VerseText>()
             // Schema: { sura: ..., total: ..., verses: [...] }
@@ -52,7 +61,8 @@ class QuranClient {
                         VerseText(
                             sura = obj.optInt("sura"),
                             aya = obj.optInt("aya"),
-                            text = obj.optString("text")
+                            text = obj.optString("text"),
+                            footnotes = obj.optString("footnotes", null)
                         )
                     )
                 }
@@ -61,8 +71,14 @@ class QuranClient {
         } ?: emptyList()
     }
 
-    suspend fun getSurahTranslation(translationId: String, suraNumber: Int): List<VerseText> = withContext(Dispatchers.IO) {
-        val urlString = "$BASE_URL/api/translations/$translationId/$suraNumber" // Spec: /api/translations/{id}/{sura} (removed .json)
+    suspend fun getSurahTranslation(translationId: String, suraNumber: Int, fromAya: Int? = null, toAya: Int? = null): List<VerseText> = withContext(Dispatchers.IO) {
+        var urlString = "$BASE_URL/api/translations/$translationId/$suraNumber"
+        val params = mutableListOf<String>()
+        if (fromAya != null) params.add("from_aya=$fromAya")
+        if (toAya != null) params.add("to_aya=$toAya")
+        if (params.isNotEmpty()) {
+            urlString += "?" + params.joinToString("&")
+        }
         fetchJson(urlString) { json ->
              val list = mutableListOf<VerseText>()
              if (json.has("verses")) {
@@ -73,7 +89,8 @@ class QuranClient {
                          VerseText(
                              sura = obj.optInt("sura"),
                              aya = obj.optInt("aya"),
-                             text = obj.optString("text")
+                             text = obj.optString("text"),
+                             footnotes = obj.optString("footnotes", null)
                          )
                      )
                  }
@@ -82,9 +99,20 @@ class QuranClient {
         } ?: emptyList()
     }
 
+    suspend fun fetchFullTranslation(translationId: String): JSONObject? = withContext(Dispatchers.IO) {
+        val urlString = "$BASE_URL/api/translations/download/$translationId/json"
+        fetchJson(urlString) { it }
+    }
+
+    suspend fun downloadTranslation(translationId: String, filetype: String): String? = withContext(Dispatchers.IO) {
+        val urlString = "$BASE_URL/api/translations/download/$translationId/$filetype"
+        urlString
+    }
+
     private fun <T> fetchJson(urlString: String, parser: (JSONObject) -> T): T? {
         var connection: HttpURLConnection? = null
         try {
+            Log.d("QuranClient", "Fetching URL: $urlString")
             val url = URL(urlString)
             connection = url.openConnection() as HttpURLConnection
             connection.requestMethod = "GET"
@@ -117,11 +145,15 @@ data class TranslationItem(
     val id: String,
     val language: String,
     val name: String,
-    val translator: String
+    val translator: String,
+    val name_in_language: String? = null,
+    val source: String? = null,
+    var isDownloaded: Boolean = false
 )
 
 data class VerseText(
     val sura: Int,
     val aya: Int,
-    val text: String
+    val text: String,
+    val footnotes: String? = null
 )
