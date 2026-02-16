@@ -20,7 +20,9 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
+import android.widget.Toast
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -48,9 +50,9 @@ fun QuranScreen(
     viewModel: QuranViewModel = viewModel(),
     onDetailVisibilityChanged: (Boolean) -> Unit = {}
 ) {
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val uriHandler = LocalUriHandler.current
-    val snackbarHostState = remember { SnackbarHostState() }
     val lastReadSurah by viewModel.lastReadSurah.collectAsState()
     var viewMode by remember { mutableStateOf(QuranViewMode.LIST) }
     var selectedSurahIndex by remember { mutableStateOf<Int?>(null) } 
@@ -68,7 +70,9 @@ fun QuranScreen(
         viewModel.uiEvent.collect { event ->
             when (event) {
                 is QuranUiEvent.OpenUrl -> uriHandler.openUri(event.url)
-                is QuranUiEvent.ShowMessage -> snackbarHostState.showSnackbar(event.message)
+                is QuranUiEvent.ShowMessage -> {
+                    Toast.makeText(context, event.message, Toast.LENGTH_SHORT).show()
+                }
             }
         }
     }
@@ -78,6 +82,7 @@ fun QuranScreen(
             viewMode = previousViewMode
         } else if (viewMode == QuranViewMode.DETAIL) {
             selectedSurahIndex = null
+            pendingScrollAya = null
             viewMode = QuranViewMode.LIST
         }
     }
@@ -135,6 +140,7 @@ fun QuranScreen(
                     viewModel = viewModel,
                     onSurahClick = { index -> 
                         selectedSurahIndex = index 
+                        pendingScrollAya = null
                         viewMode = QuranViewMode.DETAIL
                     },
                     onOpenSettings = {
@@ -167,7 +173,6 @@ fun QuranScreen(
         }
     }
     
-    SnackbarHost(hostState = snackbarHostState)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -270,6 +275,7 @@ fun QuranDetailView(
     var lastAyaLoaded by remember(surahNumber) { 
         mutableStateOf(if (initialAya != null) (initialAya + 10).coerceAtLeast(20) else 20) 
     } 
+    var hasScrolledToInitial by remember(surahNumber, initialAya) { mutableStateOf(false) }
     val listState = rememberLazyListState()
 
     val shouldLoadMore = remember {
@@ -290,10 +296,11 @@ fun QuranDetailView(
     }
 
     LaunchedEffect(versesMap) {
-        if (initialAya != null && versesMap.containsKey(initialAya)) {
+        if (!hasScrolledToInitial && initialAya != null && versesMap.containsKey(initialAya)) {
             val ayaList = versesMap.keys.toList().sorted()
             val index = ayaList.indexOf(initialAya)
             if (index >= 0) {
+                hasScrolledToInitial = true
                 listState.animateScrollToItem(index)
             }
         }
