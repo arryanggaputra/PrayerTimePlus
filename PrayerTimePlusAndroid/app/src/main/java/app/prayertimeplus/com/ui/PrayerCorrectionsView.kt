@@ -22,6 +22,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.prayertimeplus.com.utils.PrayerPreferences
+import app.prayertimeplus.com.ui.components.AppHeader
 
 @Composable
 fun PrayerCorrectionsView(
@@ -46,45 +47,10 @@ fun PrayerCorrectionsView(
             .background(Color(0xFFFCFCFC))
             .verticalScroll(scrollState)
     ) {
-        // Header with gradient
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(
-                    brush = Brush.horizontalGradient(
-                        colors = listOf(colors.primary, colors.secondary)
-                    )
-                )
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .statusBarsPadding()
-                    .height(56.dp)
-                    .padding(horizontal = 16.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                IconButton(onClick = onBack) {
-                    Icon(
-                        imageVector = Icons.Default.ArrowBack,
-                        contentDescription = "Back",
-                        tint = Color.White
-                    )
-                }
-                
-                Spacer(modifier = Modifier.weight(1f))
-                
-                Text(
-                    text = "Prayer Time Corrections",
-                    style = MaterialTheme.typography.titleLarge,
-                    color = Color.White,
-                    fontWeight = FontWeight.Bold
-                )
-                
-                Spacer(modifier = Modifier.weight(1f))
-                Spacer(modifier = Modifier.width(48.dp))
-            }
-        }
+        AppHeader(
+            title = "Corrections",
+            onBack = onBack
+        )
         
         // Content
         Column(

@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import app.prayertimeplus.com.utils.PrayerPreferences
+import app.prayertimeplus.com.ui.components.AppHeader
 
 @Composable
 fun SettingsScreen(
@@ -44,32 +45,7 @@ fun SettingsScreen(
             .background(colors.background)
             .verticalScroll(scrollState)
     ) {
-        // Header
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(
-                    brush = Brush.horizontalGradient(
-                        colors = listOf(colors.primary, colors.secondary)
-                    )
-                )
-        ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .statusBarsPadding()
-                    .height(56.dp)
-                    .padding(horizontal = 16.dp),
-                contentAlignment = Alignment.CenterStart
-            ) {
-                Text(
-                    text = "Settings",
-                    style = MaterialTheme.typography.titleLarge,
-                    color = colors.onPrimary,
-                    fontWeight = FontWeight.Bold
-                )
-            }
-        }
+        AppHeader(title = "Settings")
 
         Column(
             modifier = Modifier

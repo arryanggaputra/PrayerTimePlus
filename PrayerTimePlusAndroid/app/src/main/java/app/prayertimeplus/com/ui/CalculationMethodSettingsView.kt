@@ -19,6 +19,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.prayertimeplus.com.utils.CalculationMethod
 import app.prayertimeplus.com.utils.PrayerPreferences
+import app.prayertimeplus.com.ui.components.AppHeader
 import app.prayertimeplus.com.ui.components.CalculationMethodList
 
 @Composable
@@ -49,41 +50,10 @@ fun CalculationMethodSettingsView(
             .fillMaxSize()
             .background(colors.background)
     ) {
-        // Gradient Header
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(
-                    brush = Brush.horizontalGradient(
-                        colors = listOf(colors.primary, colors.secondary)
-                    )
-                )
-        ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .statusBarsPadding()
-                    .height(56.dp)
-                    .padding(horizontal = 16.dp),
-                contentAlignment = Alignment.CenterStart
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = onBack) {
-                        Icon(
-                            imageVector = Icons.Default.ArrowBack,
-                            contentDescription = "Back",
-                            tint = colors.onPrimary
-                        )
-                    }
-                    Text(
-                        text = "Calculation Method",
-                        style = MaterialTheme.typography.titleLarge,
-                        color = colors.onPrimary,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-            }
-        }
+        AppHeader(
+            title = "Calculation Method",
+            onBack = onBack
+        )
 
         Column(
             modifier = Modifier

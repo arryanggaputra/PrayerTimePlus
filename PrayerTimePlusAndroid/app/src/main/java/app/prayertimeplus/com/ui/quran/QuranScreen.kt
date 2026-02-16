@@ -30,6 +30,7 @@ import app.prayertimeplus.com.R
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.prayertimeplus.com.QuranViewModel
 import app.prayertimeplus.com.QuranUiEvent
+import app.prayertimeplus.com.ui.components.AppHeader
 import app.prayertimeplus.com.data.SurahData
 import app.prayertimeplus.com.data.QuranVerseEntity
 
@@ -214,7 +215,7 @@ fun QuranListView(
 
     Scaffold(
         topBar = {
-            QuranHeader(
+            AppHeader(
                 title = "Al-Quran",
                 actions = {
                     IconButton(onClick = onOpenBookmarks) {
@@ -300,7 +301,7 @@ fun QuranDetailView(
 
     Scaffold(
         topBar = {
-            QuranHeader(
+            AppHeader(
                 title = surahName,
                 onBack = onBack,
                 actions = {
@@ -439,7 +440,7 @@ fun QuranSettingsSubView(
 ) {
     Scaffold(
         topBar = {
-            QuranHeader(
+            AppHeader(
                 title = "Translation Settings",
                 onBack = onBack
             )
@@ -537,51 +538,6 @@ fun QuranSettingsSubView(
     }
 }
 
-@Composable
-fun QuranHeader(
-    title: String,
-    onBack: (() -> Unit)? = null,
-    actions: @Composable RowScope.() -> Unit = {}
-) {
-    val colors = MaterialTheme.colorScheme
-    
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(
-                brush = Brush.linearGradient(
-                    colors = listOf(colors.primary, colors.secondary)
-                )
-            )
-            .statusBarsPadding()
-            .padding(horizontal = 4.dp, vertical = 8.dp)
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(56.dp),
-            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
-        ) {
-            if (onBack != null) {
-                IconButton(onClick = onBack) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = Color.White)
-                }
-            } else {
-                Spacer(modifier = Modifier.width(12.dp))
-            }
-            
-            Text(
-                text = title,
-                color = Color.White,
-                fontSize = 20.sp,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.weight(1f)
-            )
-            
-            Row(content = actions)
-        }
-    }
-}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -595,7 +551,7 @@ fun QuranBookmarksSubView(
 
     Scaffold(
         topBar = {
-            QuranHeader(
+            AppHeader(
                 title = "Reading History",
                 onBack = onBack
             )

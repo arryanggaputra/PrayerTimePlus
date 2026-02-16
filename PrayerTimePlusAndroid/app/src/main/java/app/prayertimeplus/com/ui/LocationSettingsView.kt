@@ -19,6 +19,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.prayertimeplus.com.utils.PrayerPreferences
+import app.prayertimeplus.com.ui.components.AppHeader
 
 @Composable
 fun LocationSettingsView(
@@ -61,47 +62,10 @@ fun LocationSettingsView(
             .fillMaxSize()
             .background(Color(0xFFFCFCFC))
     ) {
-        // Header with gradient
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(
-                    brush = Brush.horizontalGradient(
-                        colors = listOf(colors.primary, colors.secondary)
-                    )
-                )
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .statusBarsPadding()
-                    .height(56.dp)
-                    .padding(horizontal = 16.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                IconButton(onClick = onBack) {
-                    Icon(
-                        imageVector = Icons.Default.ArrowBack,
-                        contentDescription = "Back",
-                        tint = Color.White
-                    )
-                }
-                
-                Spacer(modifier = Modifier.weight(1f))
-                
-                Text(
-                    text = "Location",
-                    style = MaterialTheme.typography.titleLarge,
-                    color = Color.White,
-                    fontWeight = FontWeight.Bold
-                )
-                
-                Spacer(modifier = Modifier.weight(1f))
-                
-                // Invisible spacer for centering
-                Spacer(modifier = Modifier.width(48.dp))
-            }
-        }
+        AppHeader(
+            title = "Location",
+            onBack = onBack
+        )
         
         // Content
         Column(

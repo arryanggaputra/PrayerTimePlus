@@ -30,6 +30,7 @@ import android.os.Build
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
+import app.prayertimeplus.com.ui.components.AppHeader
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.unit.dp
@@ -147,17 +148,12 @@ fun QiblaScreen(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(colors.background)
-            .statusBarsPadding()
-            .padding(20.dp),
+            .background(colors.background),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Text(
-            text = "Qibla Compass",
-            style = MaterialTheme.typography.headlineMedium,
-            fontWeight = FontWeight.Bold,
-            color = colors.onBackground
-        )
+        AppHeader(title = "Qibla Compass")
+
+        Spacer(modifier = Modifier.height(20.dp))
 
         Spacer(modifier = Modifier.height(8.dp))
 
