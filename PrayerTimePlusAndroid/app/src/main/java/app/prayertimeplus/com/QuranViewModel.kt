@@ -54,6 +54,9 @@ class QuranViewModel(application: Application) : AndroidViewModel(application) {
     private val _showTranslation = MutableStateFlow(true)
     val showTranslation: StateFlow<Boolean> = _showTranslation.asStateFlow()
 
+    private val _arabicFontSize = MutableStateFlow(28)
+    val arabicFontSize: StateFlow<Int> = _arabicFontSize.asStateFlow()
+
     val downloadProgress: StateFlow<Float?> = repository.downloadProgress.asStateFlow()
 
     private var currentSura: Int? = null
@@ -63,6 +66,7 @@ class QuranViewModel(application: Application) : AndroidViewModel(application) {
         _lastReadSurah.value = PrayerPreferences.getQuranLastReadSurah(application)
         _bookmarks.value = PrayerPreferences.getQuranBookmarks(application)
         _showTranslation.value = PrayerPreferences.getQuranShowTranslation(application)
+        _arabicFontSize.value = PrayerPreferences.getQuranFontSize(application)
         loadTranslations()
         refreshDownloadStatus()
     }
@@ -84,6 +88,11 @@ class QuranViewModel(application: Application) : AndroidViewModel(application) {
         val next = !_showTranslation.value
         PrayerPreferences.setQuranShowTranslation(getApplication(), next)
         _showTranslation.value = next
+    }
+
+    fun updateFontSize(size: Int) {
+        PrayerPreferences.setQuranFontSize(getApplication(), size)
+        _arabicFontSize.value = size
     }
 
     fun removeBookmark(entry: String) {

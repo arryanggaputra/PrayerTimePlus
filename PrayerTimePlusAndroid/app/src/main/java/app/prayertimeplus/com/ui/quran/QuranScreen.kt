@@ -21,9 +21,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.prayertimeplus.com.R
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.prayertimeplus.com.QuranViewModel
 import app.prayertimeplus.com.QuranUiEvent
@@ -33,6 +36,10 @@ import app.prayertimeplus.com.data.QuranVerseEntity
 enum class QuranViewMode {
     LIST, DETAIL, SETTINGS, BOOKMARKS
 }
+
+val uthmanicFontFamily = FontFamily(
+    Font(R.font.uthmanic_hafs)
+)
 
 @Composable
 fun QuranScreen(
@@ -105,6 +112,7 @@ fun QuranScreen(
                 val downloadingIds by viewModel.downloadingIds.collectAsState()
                 val downloadProgress by viewModel.downloadProgress.collectAsState()
                 val showTranslation by viewModel.showTranslation.collectAsState()
+                val arabicFontSize by viewModel.arabicFontSize.collectAsState()
 
                 QuranSettingsSubView(
                     translations = translations,
@@ -112,8 +120,10 @@ fun QuranScreen(
                     downloadingIds = downloadingIds,
                     downloadProgress = downloadProgress,
                     showTranslation = showTranslation,
+                    fontSize = arabicFontSize,
                     onToggle = { viewModel.toggleTranslation(it) },
                     onToggleShowTranslation = { viewModel.toggleShowTranslation() },
+                    onFontSizeChange = { viewModel.updateFontSize(it) },
                     onDownload = { viewModel.downloadTranslation(it) },
                     onResetCache = { viewModel.clearQuranCache() },
                     onBack = { viewMode = previousViewMode }
@@ -254,6 +264,7 @@ fun QuranDetailView(
     val downloadingIds by viewModel.downloadingIds.collectAsState()
     val bookmarks by viewModel.bookmarks.collectAsState()
     val showTranslation by viewModel.showTranslation.collectAsState()
+    val arabicFontSize by viewModel.arabicFontSize.collectAsState()
 
     var lastAyaLoaded by remember(surahNumber) { 
         mutableStateOf(if (initialAya != null) (initialAya + 10).coerceAtLeast(20) else 20) 
@@ -323,6 +334,7 @@ fun QuranDetailView(
                                 verses = versesForAya,
                                 isBookmarked = bookmarks.any { it.startsWith("$surahNumber:$aya:") },
                                 showTranslation = showTranslation,
+                                arabicFontSize = arabicFontSize,
                                 onBookmark = { viewModel.toggleBookmark(surahNumber, aya, surahName) }
                             )
                             HorizontalDivider()
@@ -353,6 +365,7 @@ fun VerseItem(
     verses: List<QuranVerseEntity>,
     isBookmarked: Boolean,
     showTranslation: Boolean,
+    arabicFontSize: Int,
     onBookmark: () -> Unit
 ) {
     Column(
@@ -377,7 +390,10 @@ fun VerseItem(
             Text(
                 text = verses.first().arabicText,
                 style = MaterialTheme.typography.headlineSmall,
-                textAlign = androidx.compose.ui.text.style.TextAlign.End
+                textAlign = androidx.compose.ui.text.style.TextAlign.End,
+                fontFamily = uthmanicFontFamily,
+                fontSize = arabicFontSize.sp,
+                lineHeight = (arabicFontSize * 1.8).sp
             )
         }
         Spacer(modifier = Modifier.height(12.dp))
@@ -413,8 +429,10 @@ fun QuranSettingsSubView(
     downloadingIds: Set<String>,
     downloadProgress: Float?,
     showTranslation: Boolean,
+    fontSize: Int,
     onToggle: (String) -> Unit,
     onToggleShowTranslation: () -> Unit,
+    onFontSizeChange: (Int) -> Unit,
     onDownload: (String) -> Unit,
     onResetCache: () -> Unit,
     onBack: () -> Unit
@@ -456,6 +474,19 @@ fun QuranSettingsSubView(
                     )
                 },
                 modifier = Modifier.clickable { onToggleShowTranslation() }
+            )
+            HorizontalDivider()
+
+            ListItem(
+                headlineContent = { Text("Arabic Font Size (${fontSize}sp)") },
+                supportingContent = {
+                    Slider(
+                        value = fontSize.toFloat(),
+                        onValueChange = { onFontSizeChange(it.toInt()) },
+                        valueRange = 16f..48f,
+                        steps = 32
+                    )
+                }
             )
             HorizontalDivider()
 

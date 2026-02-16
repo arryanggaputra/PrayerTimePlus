@@ -269,6 +269,7 @@ object PrayerPreferences {
     private const val KEY_QURAN_SELECTED_TRANSLATIONS = "quran_selected_translations"
     private const val KEY_QURAN_LAST_READ_SURAH = "quran_last_read_surah"
     private const val KEY_QURAN_SHOW_TRANSLATION = "quran_show_translation"
+    private const val KEY_QURAN_FONT_SIZE = "quran_font_size"
 
     fun getQuranSelectedTranslations(context: Context): List<String> {
         val stored = getPreferences(context).getString(KEY_QURAN_SELECTED_TRANSLATIONS, null)
@@ -290,6 +291,14 @@ object PrayerPreferences {
 
     fun setQuranShowTranslation(context: Context, show: Boolean) {
         getPreferences(context).edit().putBoolean(KEY_QURAN_SHOW_TRANSLATION, show).apply()
+    }
+
+    fun getQuranFontSize(context: Context): Int {
+        return getPreferences(context).getInt(KEY_QURAN_FONT_SIZE, 28) // Default 28sp
+    }
+
+    fun setQuranFontSize(context: Context, size: Int) {
+        getPreferences(context).edit().putInt(KEY_QURAN_FONT_SIZE, size).apply()
     }
 
     fun saveQuranLastReadSurah(context: Context, surahNumber: Int) {
