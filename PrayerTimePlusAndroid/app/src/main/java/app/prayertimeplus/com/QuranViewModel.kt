@@ -48,13 +48,47 @@ class QuranViewModel(application: Application) : AndroidViewModel(application) {
     private val _downloadingIds = MutableStateFlow<Set<String>>(emptySet())
     val downloadingIds: StateFlow<Set<String>> = _downloadingIds.asStateFlow()
 
+    private val _bookmarks = MutableStateFlow<List<String>>(emptyList())
+    val bookmarks: StateFlow<List<String>> = _bookmarks.asStateFlow()
+
+    private val _showTranslation = MutableStateFlow(true)
+    val showTranslation: StateFlow<Boolean> = _showTranslation.asStateFlow()
+
+    val downloadProgress: StateFlow<Float?> = repository.downloadProgress.asStateFlow()
+
     private var currentSura: Int? = null
 
     init {
         _selectedTranslationIds.value = PrayerPreferences.getQuranSelectedTranslations(application)
         _lastReadSurah.value = PrayerPreferences.getQuranLastReadSurah(application)
+        _bookmarks.value = PrayerPreferences.getQuranBookmarks(application)
+        _showTranslation.value = PrayerPreferences.getQuranShowTranslation(application)
         loadTranslations()
         refreshDownloadStatus()
+    }
+
+    fun toggleBookmark(surah: Int, aya: Int, surahName: String) {
+        val existing = _bookmarks.value.find { it.startsWith("$surah:$aya:") }
+        if (existing != null) {
+            PrayerPreferences.removeQuranBookmark(getApplication(), existing)
+        } else {
+            PrayerPreferences.addQuranBookmark(getApplication(), surah, aya, surahName)
+            viewModelScope.launch {
+                _uiEvent.emit(QuranUiEvent.ShowMessage("Bookmark saved: $surahName Aya $aya"))
+            }
+        }
+        _bookmarks.value = PrayerPreferences.getQuranBookmarks(getApplication())
+    }
+
+    fun toggleShowTranslation() {
+        val next = !_showTranslation.value
+        PrayerPreferences.setQuranShowTranslation(getApplication(), next)
+        _showTranslation.value = next
+    }
+
+    fun removeBookmark(entry: String) {
+        PrayerPreferences.removeQuranBookmark(getApplication(), entry)
+        _bookmarks.value = PrayerPreferences.getQuranBookmarks(getApplication())
     }
 
     private fun loadTranslations() {

@@ -268,6 +268,7 @@ object PrayerPreferences {
     // Quran Preferences
     private const val KEY_QURAN_SELECTED_TRANSLATIONS = "quran_selected_translations"
     private const val KEY_QURAN_LAST_READ_SURAH = "quran_last_read_surah"
+    private const val KEY_QURAN_SHOW_TRANSLATION = "quran_show_translation"
 
     fun getQuranSelectedTranslations(context: Context): List<String> {
         val stored = getPreferences(context).getString(KEY_QURAN_SELECTED_TRANSLATIONS, null)
@@ -283,7 +284,43 @@ object PrayerPreferences {
         return if (surah == -1) null else surah
     }
 
+    fun getQuranShowTranslation(context: Context): Boolean {
+        return getPreferences(context).getBoolean(KEY_QURAN_SHOW_TRANSLATION, true)
+    }
+
+    fun setQuranShowTranslation(context: Context, show: Boolean) {
+        getPreferences(context).edit().putBoolean(KEY_QURAN_SHOW_TRANSLATION, show).apply()
+    }
+
     fun saveQuranLastReadSurah(context: Context, surahNumber: Int) {
         getPreferences(context).edit().putInt(KEY_QURAN_LAST_READ_SURAH, surahNumber).apply()
+    }
+
+    // Bookmarks: SurahNum:AyaNum:SurahName:Timestamp
+    private const val KEY_QURAN_BOOKMARKS = "quran_bookmarks"
+
+    fun getQuranBookmarks(context: Context): List<String> {
+        val stored = getPreferences(context).getString(KEY_QURAN_BOOKMARKS, null)
+        return if (stored.isNullOrEmpty()) emptyList() else stored.split("||")
+    }
+
+    fun saveQuranBookmarks(context: Context, bookmarks: List<String>) {
+        getPreferences(context).edit().putString(KEY_QURAN_BOOKMARKS, bookmarks.joinToString("||")).apply()
+    }
+
+    fun addQuranBookmark(context: Context, surah: Int, aya: Int, surahName: String) {
+        val current = getQuranBookmarks(context).toMutableList()
+        val timestamp = System.currentTimeMillis()
+        val entry = "$surah:$aya:$surahName:$timestamp"
+        current.add(0, entry) // Add to top
+        // Limit to last 50 bookmarks?
+        val limited = if (current.size > 50) current.take(50) else current
+        saveQuranBookmarks(context, limited)
+    }
+
+    fun removeQuranBookmark(context: Context, entry: String) {
+        val current = getQuranBookmarks(context).toMutableList()
+        current.remove(entry)
+        saveQuranBookmarks(context, current)
     }
 }

@@ -6,12 +6,15 @@ import app.prayertimeplus.com.network.QuranClient
 import app.prayertimeplus.com.network.TranslationItem
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.flow.MutableStateFlow
 
 class QuranRepository(context: Context) {
 
 
     private val dbHelper = QuranDatabaseHelper(context)
     private val client = QuranClient()
+    
+    val downloadProgress = MutableStateFlow<Float?>(null)
 
     // Cache translations list in memory as it's small and rarely changes during session
     private var cachedTranslations: List<TranslationItem>? = null
@@ -42,22 +45,34 @@ class QuranRepository(context: Context) {
         }
 
         Log.i("QuranRepository", "Arabic base missing or incomplete ($count). Starting surah-by-surah download...")
-        for (sura in 1..114) {
-            if (dbHelper.hasSurah(sura, "arabic_base")) continue
-            
-            Log.d("QuranRepository", "Downloading Arabic base for Surah $sura/114...")
-            val verses = client.getSurahArabic(sura)
-            if (verses.isNotEmpty()) {
-                val entities = verses.map { 
-                    QuranVerseEntity(it.sura, it.aya, it.text, "", "arabic_base", it.footnotes)
+        try {
+            for (sura in 1..114) {
+                if (dbHelper.hasSurah(sura, "arabic_base")) {
+                    downloadProgress.value = sura / 114f
+                    continue
                 }
-                dbHelper.bulkInsertVerses(entities)
-            } else {
-                Log.e("QuranRepository", "Failed to fetch Arabic text for Surah $sura. Aborting.")
-                return false
+                
+                Log.d("QuranRepository", "Downloading Arabic base for Surah $sura/114...")
+                downloadProgress.value = sura / 114f
+                val verses = client.getSurahArabic(sura)
+                if (verses.isNotEmpty()) {
+                    val entities = verses.map { 
+                        QuranVerseEntity(it.sura, it.aya, it.text, "", "arabic_base", it.footnotes)
+                    }
+                    dbHelper.bulkInsertVerses(entities)
+                } else {
+                    Log.e("QuranRepository", "Failed to fetch Arabic text for Surah $sura. Aborting.")
+                    downloadProgress.value = null
+                    return false
+                }
             }
+            downloadProgress.value = null
+            return true
+        } catch (e: Exception) {
+            Log.e("QuranRepository", "Error during Arabic base download", e)
+            downloadProgress.value = null
+            return false
         }
-        return true
     }
 
     private fun getArabicBaseMap(): Map<String, String> {
