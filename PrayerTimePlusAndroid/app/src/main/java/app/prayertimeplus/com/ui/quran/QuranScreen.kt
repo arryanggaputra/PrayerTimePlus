@@ -16,13 +16,26 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.automirrored.filled.*
 import androidx.compose.material3.*
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Fill
+import androidx.compose.ui.graphics.PathFillType
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.platform.LocalDensity
+import kotlin.math.roundToInt
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import android.widget.Toast
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -42,6 +55,10 @@ enum class QuranViewMode {
 
 val uthmanicFontFamily = FontFamily(
     Font(R.font.uthmanic_hafs)
+)
+
+val surahNamesFontFamily = FontFamily(
+    Font(R.font.surah_name_v4)
 )
 
 @Composable
@@ -95,7 +112,7 @@ fun QuranScreen(
                     val surahNumber = safeIndex + 1
                     QuranDetailView(
                         surahNumber = surahNumber,
-                        surahName = SurahData.surahs[safeIndex],
+                        surahName = SurahData.surahs[safeIndex].name,
                         viewModel = viewModel,
                         initialAya = pendingScrollAya,
                         onBack = { 
@@ -175,6 +192,110 @@ fun QuranScreen(
     
 }
 
+@Composable
+fun SurahNumberBadge(number: Int) {
+    val primaryColor = MaterialTheme.colorScheme.primary
+    val badgeColor = primaryColor.copy(alpha = 0.1f)
+    val numberColor = primaryColor
+    
+    Box(
+        modifier = Modifier
+            .size(42.dp)
+            .drawBehind {
+                val path = Path().apply {
+                    val points = 12
+                    val innerRadius = size.minDimension / 2.6f
+                    val outerRadius = size.minDimension / 2f
+                    val centerX = size.width / 2
+                    val centerY = size.height / 2
+                    
+                    for (i in 0 until (points * 2)) {
+                        val radius = if (i % 2 == 0) outerRadius else innerRadius
+                        val angle = (i * Math.PI / points).toFloat()
+                        val x = centerX + radius * Math.cos(angle.toDouble()).toFloat()
+                        val y = centerY + radius * Math.sin(angle.toDouble()).toFloat()
+                        if (i == 0) moveTo(x, y) else lineTo(x, y)
+                    }
+                    close()
+                }
+                drawPath(path, color = badgeColor, alpha = 1f, style = Fill)
+            },
+        contentAlignment = androidx.compose.ui.Alignment.Center
+    ) {
+        Text(
+            text = number.toString(),
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Bold,
+            color = numberColor
+        )
+    }
+}
+
+@Composable
+fun SurahListItem(
+    metadata: app.prayertimeplus.com.data.SurahMetadata,
+    onClick: () -> Unit,
+    isSelected: Boolean = false
+) {
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 6.dp)
+            .clickable { onClick() },
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = if (isSelected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f) else Color.White
+        ),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+    ) {
+        Row(
+            modifier = Modifier
+                .padding(12.dp)
+                .fillMaxWidth(),
+            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+        ) {
+            SurahNumberBadge(number = metadata.number)
+            
+            Spacer(modifier = Modifier.width(16.dp))
+            
+            Column(modifier = Modifier.weight(1f)) {
+                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    Text(
+                        text = metadata.name,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.Black
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = if (metadata.type == "Meccan") "🕋" else "🕌",
+                        fontSize = 14.sp
+                    )
+                }
+                Text(
+                    text = metadata.meaning,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Color.Gray
+                )
+                Text(
+                    text = "${metadata.verseCount} Ayat",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Color.Gray
+                )
+            }
+            
+            Text(
+                text = "surah${metadata.number.toString().padStart(3, '0')}",
+                style = MaterialTheme.typography.headlineMedium,
+                fontFamily = surahNamesFontFamily,
+                color = MaterialTheme.colorScheme.primary,
+                textAlign = TextAlign.End,
+                modifier = Modifier.padding(start = 8.dp)
+            )
+        }
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SurahListContent(
@@ -184,26 +305,22 @@ fun SurahListContent(
     selectedSurahIndex: Int? = null
 ) {
     val filteredSurahs = remember(searchQuery) {
-        SurahData.surahs.mapIndexed { index, name -> index to name }
-            .filter { it.second.contains(searchQuery, ignoreCase = true) }
+        SurahData.surahs.filter { 
+            it.name.contains(searchQuery, ignoreCase = true) || 
+            it.meaning.contains(searchQuery, ignoreCase = true) 
+        }
     }
 
-    LazyColumn(modifier = modifier.fillMaxSize()) {
-        items(filteredSurahs) { (originalIndex, name) ->
-            ListItem(
-                headlineContent = { Text(text = "${originalIndex + 1}. $name") },
-                modifier = Modifier.clickable { onSurahClick(originalIndex) },
-                leadingContent = {
-                    Icon(Icons.Default.Book, contentDescription = null)
-                },
-                colors = if (selectedSurahIndex == originalIndex) {
-                    ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f))
-                } else ListItemDefaults.colors(),
-                trailingContent = {
-                    Icon(Icons.Default.ChevronRight, contentDescription = null)
-                }
+    LazyColumn(
+        modifier = modifier.fillMaxSize(),
+        contentPadding = PaddingValues(bottom = 16.dp)
+    ) {
+        items(filteredSurahs) { metadata ->
+            SurahListItem(
+                metadata = metadata,
+                onClick = { onSurahClick(metadata.number - 1) },
+                isSelected = selectedSurahIndex == (metadata.number - 1)
             )
-            HorizontalDivider()
         }
     }
 }
@@ -233,17 +350,62 @@ fun QuranListView(
             )
         }
     ) { padding ->
-        Column(modifier = Modifier.padding(padding)) {
-            OutlinedTextField(
-                value = searchQuery,
-                onValueChange = { searchQuery = it },
+        Column(
+            modifier = Modifier
+                .padding(padding)
+                .fillMaxSize()
+                .background(Color(0xFFFCFCFC))
+        ) {
+            // Card-style Search Bar
+            Surface(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(16.dp),
-                placeholder = { Text("Search Surah...") },
-                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-                singleLine = true
-            )
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
+                color = Color.White,
+                shadowElevation = 2.dp
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp),
+                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Search,
+                        contentDescription = "Search",
+                        tint = Color.Gray
+                    )
+                    
+                    Spacer(modifier = Modifier.width(8.dp))
+                    
+                    TextField(
+                        value = searchQuery,
+                        onValueChange = { searchQuery = it },
+                        placeholder = { Text("Search Surah or Meaning...") },
+                        colors = TextFieldDefaults.colors(
+                            focusedContainerColor = Color.Transparent,
+                            unfocusedContainerColor = Color.Transparent,
+                            disabledContainerColor = Color.Transparent,
+                            focusedIndicatorColor = Color.Transparent,
+                            unfocusedIndicatorColor = Color.Transparent,
+                        ),
+                        modifier = Modifier.weight(1f),
+                        singleLine = true
+                    )
+                    
+                    if (searchQuery.isNotEmpty()) {
+                        IconButton(onClick = { searchQuery = "" }) {
+                            Icon(
+                                imageVector = Icons.Default.Clear,
+                                contentDescription = "Clear",
+                                tint = Color.Gray
+                            )
+                        }
+                    }
+                }
+            }
+            
             SurahListContent(
                 searchQuery = searchQuery,
                 onSurahClick = onSurahClick
@@ -262,6 +424,8 @@ fun QuranDetailView(
     onBack: () -> Unit,
     onOpenSettings: () -> Unit
 ) {
+    val surahMetadata = remember(surahNumber) { SurahData.surahs[surahNumber - 1] }
+    val surahDisplayName = "${surahMetadata.number}. ${surahMetadata.name}"
     val versesMap by viewModel.currentVersesMap.collectAsState()
     val isLoading by viewModel.isLoading.collectAsState()
     val error by viewModel.errorMessage.collectAsState()
@@ -277,6 +441,24 @@ fun QuranDetailView(
     } 
     var hasScrolledToInitial by remember(surahNumber, initialAya) { mutableStateOf(false) }
     val listState = rememberLazyListState()
+    
+    // Header hiding logic
+    val density = LocalDensity.current
+    val statusBarPadding = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val toolbarHeight = 56.dp + statusBarPadding + 16.dp // 56dp Row + status bar + vertical padding (8dp * 2)
+    val toolbarHeightPx = with(density) { toolbarHeight.toPx() }
+    val toolbarOffsetHeightPx = remember { mutableStateOf(0f) }
+
+    val nestedScrollConnection = remember {
+        object : NestedScrollConnection {
+            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                val delta = available.y
+                val newOffset = toolbarOffsetHeightPx.value + delta
+                toolbarOffsetHeightPx.value = newOffset.coerceIn(-toolbarHeightPx, 0f)
+                return Offset.Zero
+            }
+        }
+    }
 
     val shouldLoadMore = remember {
         derivedStateOf {
@@ -307,19 +489,44 @@ fun QuranDetailView(
     }
 
     Scaffold(
-        topBar = {
-            AppHeader(
-                title = surahName,
-                onBack = onBack,
-                actions = {
-                    IconButton(onClick = onOpenSettings) {
-                        Icon(Icons.Default.Settings, contentDescription = "Translations", tint = Color.White)
-                    }
-                }
-            )
-        }
+        topBar = { /* Header moved to body for scroll-aware offset */ },
+        modifier = Modifier.nestedScroll(nestedScrollConnection)
     ) { padding ->
-        Box(modifier = Modifier.padding(padding).fillMaxSize()) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            // AppHeader placed here to allow dynamic offset
+            Box(
+                modifier = Modifier
+                    .offset { IntOffset(x = 0, y = toolbarOffsetHeightPx.value.roundToInt()) }
+                    .zIndex(1f)
+            ) {
+                AppHeader(
+                    title = surahDisplayName,
+                    onBack = onBack,
+                    titleContent = {
+                        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                            Text(
+                                text = surahDisplayName,
+                                color = Color.White,
+                                fontSize = 18.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = "surah${surahMetadata.number.toString().padStart(3, '0')}",
+                                fontFamily = surahNamesFontFamily,
+                                fontSize = 24.sp,
+                                color = Color.White.copy(alpha = 0.9f)
+                            )
+                        }
+                    },
+                    actions = {
+                        IconButton(onClick = onOpenSettings) {
+                            Icon(Icons.Default.Settings, contentDescription = "Translations", tint = Color.White)
+                        }
+                    }
+                )
+            }
+
             if (isLoading && versesMap.isEmpty()) {
                 CircularProgressIndicator(modifier = Modifier.align(androidx.compose.ui.Alignment.Center))
             } else if (error != null && versesMap.isEmpty()) {
@@ -331,7 +538,8 @@ fun QuranDetailView(
             } else {
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
-                    state = listState
+                    state = listState,
+                    contentPadding = PaddingValues(top = toolbarHeight, bottom = 12.dp)
                 ) {
                     val ayaList = versesMap.keys.toList().sorted()
                     items(ayaList) { aya ->

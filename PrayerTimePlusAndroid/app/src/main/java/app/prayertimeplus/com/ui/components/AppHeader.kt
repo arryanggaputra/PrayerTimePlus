@@ -18,6 +18,7 @@ import androidx.compose.ui.unit.sp
 fun AppHeader(
     title: String,
     onBack: (() -> Unit)? = null,
+    titleContent: (@Composable () -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {}
 ) {
     val colors = MaterialTheme.colorScheme
@@ -51,13 +52,19 @@ fun AppHeader(
                 Spacer(modifier = Modifier.width(12.dp))
             }
             
-            Text(
-                text = title,
-                color = Color.White,
-                fontSize = 20.sp,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.weight(1f)
-            )
+            if (titleContent != null) {
+                Box(modifier = Modifier.weight(1f)) {
+                    titleContent()
+                }
+            } else {
+                Text(
+                    text = title,
+                    color = Color.White,
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f)
+                )
+            }
             
             Row(content = actions)
         }
