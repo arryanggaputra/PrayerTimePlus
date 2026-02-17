@@ -84,6 +84,10 @@ fun QuranScreen(
     var selectedSurahIndex by remember { mutableStateOf<Int?>(null) } 
     var previousViewMode by remember { mutableStateOf<QuranViewMode>(QuranViewMode.LIST) }
     var pendingScrollAya by remember { mutableStateOf<Int?>(null) }
+    
+    // Hoisted states for persistence
+    val surahListState = rememberLazyListState()
+    var searchQuery by remember { mutableStateOf("") }
 
     // Auto-open last read removed as per requirements. 
     // Navigation now handled via manual bookmarks menu.
@@ -169,6 +173,9 @@ fun QuranScreen(
             QuranViewMode.LIST -> {
                 QuranListView(
                     viewModel = viewModel,
+                    surahListState = surahListState,
+                    searchQuery = searchQuery,
+                    onSearchQueryChange = { searchQuery = it },
                     onSurahClick = { index -> 
                         selectedSurahIndex = index 
                         pendingScrollAya = null
@@ -313,6 +320,7 @@ fun SurahListContent(
     surahList: List<app.prayertimeplus.com.data.SurahMetadata>,
     searchQuery: String,
     onSurahClick: (Int) -> Unit,
+    listState: androidx.compose.foundation.lazy.LazyListState,
     modifier: Modifier = Modifier,
     selectedSurahIndex: Int? = null
 ) {
@@ -324,6 +332,7 @@ fun SurahListContent(
     }
 
     LazyColumn(
+        state = listState,
         modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(bottom = 16.dp)
     ) {
@@ -341,11 +350,13 @@ fun SurahListContent(
 @Composable
 fun QuranListView(
     viewModel: QuranViewModel,
+    surahListState: androidx.compose.foundation.lazy.LazyListState,
+    searchQuery: String,
+    onSearchQueryChange: (String) -> Unit,
     onSurahClick: (Int) -> Unit,
     onOpenSettings: () -> Unit,
     onOpenBookmarks: () -> Unit
 ) {
-    var searchQuery by remember { mutableStateOf("") }
 
     Scaffold(
         topBar = {
@@ -393,7 +404,7 @@ fun QuranListView(
                     
                     TextField(
                         value = searchQuery,
-                        onValueChange = { searchQuery = it },
+                        onValueChange = onSearchQueryChange,
                         placeholder = { Text("Search Surah or Meaning...") },
                         colors = TextFieldDefaults.colors(
                             focusedContainerColor = Color.Transparent,
@@ -407,7 +418,7 @@ fun QuranListView(
                     )
                     
                     if (searchQuery.isNotEmpty()) {
-                        IconButton(onClick = { searchQuery = "" }) {
+                        IconButton(onClick = { onSearchQueryChange("") }) {
                             Icon(
                                 imageVector = Icons.Default.Clear,
                                 contentDescription = "Clear",
@@ -422,7 +433,8 @@ fun QuranListView(
             SurahListContent(
                 surahList = surahList,
                 searchQuery = searchQuery,
-                onSurahClick = onSurahClick
+                onSurahClick = onSurahClick,
+                listState = surahListState
             )
         }
     }
