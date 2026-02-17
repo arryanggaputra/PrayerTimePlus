@@ -109,6 +109,31 @@ class QuranClient {
         urlString
     }
 
+    suspend fun getChapters(languageCode: String): List<ChapterItem> = withContext(Dispatchers.IO) {
+        val urlString = "https://api.quran.com/api/v4/chapters?language=$languageCode"
+        fetchJson(urlString) { json ->
+            val list = mutableListOf<ChapterItem>()
+            if (json.has("chapters")) {
+                val arr = json.getJSONArray("chapters")
+                for (i in 0 until arr.length()) {
+                    val obj = arr.getJSONObject(i)
+                    val transObj = obj.optJSONObject("translated_name")
+                    list.add(
+                        ChapterItem(
+                            id = obj.optInt("id"),
+                            nameSmall = obj.optString("name_simple"),
+                            nameArabic = obj.optString("name_arabic"),
+                            versesCount = obj.optInt("verses_count"),
+                            revelationPlace = obj.optString("revelation_place"),
+                            translatedName = transObj?.optString("name") ?: ""
+                        )
+                    )
+                }
+            }
+            list
+        } ?: emptyList()
+    }
+
     private fun <T> fetchJson(urlString: String, parser: (JSONObject) -> T): T? {
         var connection: HttpURLConnection? = null
         try {
@@ -156,4 +181,13 @@ data class VerseText(
     val aya: Int,
     val text: String,
     val footnotes: String? = null
+)
+
+data class ChapterItem(
+    val id: Int,
+    val nameSmall: String,
+    val nameArabic: String,
+    val versesCount: Int,
+    val revelationPlace: String,
+    val translatedName: String
 )

@@ -14,6 +14,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.launch
+import app.prayertimeplus.com.data.SurahData
+import app.prayertimeplus.com.data.SurahMetadata
+import app.prayertimeplus.com.network.QuranClient
 
 sealed class QuranUiEvent {
     data class OpenUrl(val url: String) : QuranUiEvent()
@@ -59,6 +62,11 @@ class QuranViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _arabicFont = MutableStateFlow("uthmanic")
     val arabicFont: StateFlow<String> = _arabicFont.asStateFlow()
+
+    private val _surahList = MutableStateFlow<List<SurahMetadata>>(SurahData.surahs)
+    val surahList: StateFlow<List<SurahMetadata>> = _surahList.asStateFlow()
+
+    private val quranClient = QuranClient()
 
     val downloadProgress: StateFlow<Float?> = repository.downloadProgress.asStateFlow()
 
@@ -118,8 +126,59 @@ class QuranViewModel(application: Application) : AndroidViewModel(application) {
                 if (list.isNotEmpty() && _selectedTranslationIds.value.isEmpty()) {
                     _selectedTranslationIds.value = listOf(list.first().id)
                 }
+                updateLocalizedSurahList()
             } catch (e: Exception) {
                 _errorMessage.value = "Failed to load translations list."
+            }
+        }
+    }
+
+    private fun updateLocalizedSurahList() {
+        val selectedIds = _selectedTranslationIds.value
+        val currentTranslations = _translations.value
+        val primaryId = selectedIds.lastOrNull() ?: ""
+        val targetLang = currentTranslations.find { it.id == primaryId }?.language ?: "english"
+        
+        // Map common language names to ISO codes if needed for api.quran.com
+        val langCode = when (targetLang.lowercase()) {
+            "indonesian" -> "id"
+            "japanese" -> "ja"
+            "turkish" -> "tr"
+            "urdu" -> "ur"
+            "bengali" -> "bn"
+            "french" -> "fr"
+            "spanish" -> "es"
+            "german" -> "de"
+            "russian" -> "ru"
+            "hindi" -> "hi"
+            "malay" -> "ms"
+            "korean" -> "ko"
+            "chinese" -> "zh"
+            "italian" -> "it"
+            "dutch" -> "nl"
+            "portuguese" -> "pt"
+            "thai" -> "th"
+            "vietnamese" -> "vi"
+            else -> "en" 
+        }
+
+        viewModelScope.launch {
+            try {
+                val chapters = quranClient.getChapters(langCode)
+                if (chapters.isNotEmpty()) {
+                    _surahList.value = chapters.map { ch ->
+                        SurahMetadata(
+                            number = ch.id,
+                            name = ch.nameSmall,
+                            meaning = ch.translatedName,
+                            verseCount = ch.versesCount,
+                            type = if (ch.revelationPlace == "makkah") "Meccan" else "Medinan",
+                            arabicName = ch.nameArabic
+                        )
+                    }
+                }
+            } catch (e: Exception) {
+                Log.e("QuranViewModel", "Failed to load localized surah list", e)
             }
         }
     }
@@ -134,6 +193,7 @@ class QuranViewModel(application: Application) : AndroidViewModel(application) {
         _selectedTranslationIds.value = current
         PrayerPreferences.saveQuranSelectedTranslations(getApplication(), current)
         refreshDownloadStatus()
+        updateLocalizedSurahList()
         currentSura?.let { loadSurah(it) }
     }
 

@@ -117,11 +117,12 @@ fun QuranScreen(
         when (viewMode) {
             QuranViewMode.DETAIL -> {
                 val safeIndex = selectedSurahIndex
-                if (safeIndex != null) {
+                val surahList by viewModel.surahList.collectAsState()
+                if (safeIndex != null && safeIndex < surahList.size) {
                     val surahNumber = safeIndex + 1
                     QuranDetailView(
                         surahNumber = surahNumber,
-                        surahName = SurahData.surahs[safeIndex].name,
+                        surahName = surahList[safeIndex].name,
                         viewModel = viewModel,
                         initialAya = pendingScrollAya,
                         onBack = { 
@@ -309,13 +310,14 @@ fun SurahListItem(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SurahListContent(
+    surahList: List<app.prayertimeplus.com.data.SurahMetadata>,
     searchQuery: String,
     onSurahClick: (Int) -> Unit,
     modifier: Modifier = Modifier,
     selectedSurahIndex: Int? = null
 ) {
-    val filteredSurahs = remember(searchQuery) {
-        SurahData.surahs.filter { 
+    val filteredSurahs = remember(searchQuery, surahList) {
+        surahList.filter { 
             it.name.contains(searchQuery, ignoreCase = true) || 
             it.meaning.contains(searchQuery, ignoreCase = true) 
         }
@@ -416,7 +418,9 @@ fun QuranListView(
                 }
             }
             
+            val surahList by viewModel.surahList.collectAsState()
             SurahListContent(
+                surahList = surahList,
                 searchQuery = searchQuery,
                 onSurahClick = onSurahClick
             )
@@ -434,7 +438,10 @@ fun QuranDetailView(
     onBack: () -> Unit,
     onOpenSettings: () -> Unit
 ) {
-    val surahMetadata = remember(surahNumber) { SurahData.surahs[surahNumber - 1] }
+    val surahList by viewModel.surahList.collectAsState()
+    val surahMetadata = remember(surahNumber, surahList) { 
+        if (surahNumber <= surahList.size) surahList[surahNumber - 1] else SurahData.surahs[surahNumber - 1]
+    }
     val surahDisplayName = "${surahMetadata.number}. ${surahMetadata.name}"
     val versesMap by viewModel.currentVersesMap.collectAsState()
     val isLoading by viewModel.isLoading.collectAsState()
