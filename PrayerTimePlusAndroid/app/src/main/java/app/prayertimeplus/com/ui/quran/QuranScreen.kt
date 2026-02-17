@@ -29,7 +29,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.platform.LocalDensity
 import kotlin.math.roundToInt
 import androidx.compose.ui.graphics.Brush
@@ -56,7 +58,7 @@ enum class QuranViewMode {
 }
 
 val uthmanicFontFamily = FontFamily(
-    Font(R.font.uthmanic_script)
+    Font(R.font.uthmanic_hafs_v22)
 )
 
 val indopakFontFamily = FontFamily(
@@ -203,44 +205,40 @@ fun QuranScreen(
 }
 
 @Composable
-fun QuranNumberBadge(number: Int, badgeSize: androidx.compose.ui.unit.Dp = 42.dp) {
+fun QuranNumberBadge(
+    number: Int,
+    badgeSize: Dp = 42.dp
+) {
     val primaryColor = MaterialTheme.colorScheme.primary
-    val badgeColor = primaryColor.copy(alpha = 0.1f)
-    val numberColor = primaryColor
-    
+
+    val arabicDigits = number.toString().map { digit ->
+        (digit.code + (0x0660 - '0'.code)).toChar()
+    }.joinToString("")
+
+    val fontSize = if (badgeSize < 40.dp) 24.sp else 32.sp
+
     Box(
-        modifier = Modifier
-            .size(badgeSize)
-            .drawBehind {
-                val path = Path().apply {
-                    val points = 12
-                    val innerRadius = size.minDimension / 2.6f
-                    val outerRadius = size.minDimension / 2f
-                    val centerX = size.width / 2
-                    val centerY = size.height / 2
-                    
-                    for (i in 0 until (points * 2)) {
-                        val radius = if (i % 2 == 0) outerRadius else innerRadius
-                        val angle = (i * Math.PI / points).toFloat()
-                        val x = centerX + radius * Math.cos(angle.toDouble()).toFloat()
-                        val y = centerY + radius * Math.sin(angle.toDouble()).toFloat()
-                        if (i == 0) moveTo(x, y) else lineTo(x, y)
-                    }
-                    close()
-                }
-                drawPath(path, color = badgeColor, alpha = 1f, style = Fill)
-            },
-        contentAlignment = androidx.compose.ui.Alignment.Center
+        modifier = Modifier.size(badgeSize),
+        contentAlignment = Alignment.Center
     ) {
-        val fontSize = if (badgeSize < 40.dp) 10.sp else 12.sp
         Text(
-            text = number.toString(),
+            text = arabicDigits,
             fontSize = fontSize,
-            fontWeight = FontWeight.Bold,
-            color = numberColor
+            lineHeight = fontSize,
+            color = primaryColor,
+            fontFamily = uthmanicFontFamily,
+            textAlign = TextAlign.Center,
+            style = LocalTextStyle.current.copy(
+                platformStyle = PlatformTextStyle(includeFontPadding = false)
+            ),
+            modifier = Modifier
+                .wrapContentSize(Alignment.Center)
+                // ⭐ optical centering
+                .offset(y = -(badgeSize * 0.09f))
         )
     }
 }
+
 
 @Composable
 fun SurahListItem(
@@ -265,7 +263,7 @@ fun SurahListItem(
                 .fillMaxWidth(),
             verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
         ) {
-            QuranNumberBadge(number = metadata.number)
+            QuranNumberBadge(number = metadata.number, badgeSize = 48.dp)
             
             Spacer(modifier = Modifier.width(16.dp))
             
@@ -662,7 +660,8 @@ fun VerseItem(
             verticalAlignment = androidx.compose.ui.Alignment.Top
         ) {
             // Ayah number with same icon as surah numbering
-            QuranNumberBadge(number = aya, badgeSize = 36.dp)
+            // Ayah number with same icon as surah numbering
+            QuranNumberBadge(number = aya, badgeSize = 54.dp)
             
             Spacer(modifier = Modifier.width(16.dp))
             
@@ -1048,7 +1047,7 @@ fun QuranBookmarksSubView(
                                     .fillMaxWidth(),
                                 verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
                             ) {
-                                QuranNumberBadge(number = surahNum)
+                                QuranNumberBadge(number = surahNum, badgeSize = 48.dp)
                                 
                                 Spacer(modifier = Modifier.width(16.dp))
                                 
