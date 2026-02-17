@@ -46,6 +46,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.prayertimeplus.com.R
+import androidx.compose.ui.res.painterResource
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.prayertimeplus.com.QuranViewModel
 import app.prayertimeplus.com.QuranUiEvent
@@ -598,6 +599,24 @@ fun QuranDetailView(
                     state = listState,
                     contentPadding = PaddingValues(top = toolbarHeight, bottom = 12.dp)
                 ) {
+                    if (surahNumber != 9) {
+                        item {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 32.dp),
+                                contentAlignment = androidx.compose.ui.Alignment.Center
+                            ) {
+                                Icon(
+                                    painter = painterResource(id = R.drawable.bismillah),
+                                    contentDescription = "Bismillah",
+                                    modifier = Modifier.width(200.dp),
+                                    tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.9f)
+                                )
+                            }
+                        }
+                    }
+
                     val ayaList = versesMap.keys.toList().sorted()
                     items(ayaList) { aya ->
                         val versesForAya = versesMap[aya] ?: emptyList()
@@ -987,14 +1006,14 @@ fun QuranBookmarksSubView(
         if (bookmarks.isEmpty()) {
             Column(
                 modifier = Modifier
-                    .fillMaxSize()
                     .padding(padding)
+                    .fillMaxSize()
                     .padding(32.dp),
-                verticalArrangement = Arrangement.Center,
-                horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally
+                horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
             ) {
                 Icon(
-                    Icons.Default.MenuBook,
+                    Icons.Default.BookmarkBorder,
                     contentDescription = null,
                     modifier = Modifier.size(64.dp),
                     tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)
@@ -1016,6 +1035,34 @@ fun QuranBookmarksSubView(
                 )
             }
         } else {
+            var entryToDelete by remember { mutableStateOf<String?>(null) }
+
+            if (entryToDelete != null) {
+                androidx.compose.material3.AlertDialog(
+                    onDismissRequest = { entryToDelete = null },
+                    title = { Text("Delete Bookmark") },
+                    text = { Text("Are you sure you want to remove this bookmark?") },
+                    confirmButton = {
+                        androidx.compose.material3.TextButton(
+                            onClick = {
+                                entryToDelete?.let { onRemove(it) }
+                                entryToDelete = null
+                            }
+                        ) {
+                            Text("Delete", color = MaterialTheme.colorScheme.error)
+                        }
+                    },
+                    dismissButton = {
+                        androidx.compose.material3.TextButton(onClick = { entryToDelete = null }) {
+                            Text("Cancel")
+                        }
+                    },
+                    containerColor = Color.White,
+                    textContentColor = Color.Black,
+                    titleContentColor = Color.Black
+                )
+            }
+
             LazyColumn(
                 modifier = Modifier
                     .padding(padding)
@@ -1080,7 +1127,7 @@ fun QuranBookmarksSubView(
                                         modifier = Modifier.padding(bottom = 4.dp)
                                     )
                                     IconButton(
-                                        onClick = { onRemove(entry) },
+                                        onClick = { entryToDelete = entry },
                                         modifier = Modifier.size(32.dp)
                                     ) {
                                         Icon(
