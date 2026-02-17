@@ -22,6 +22,8 @@ import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
@@ -54,7 +56,11 @@ enum class QuranViewMode {
 }
 
 val uthmanicFontFamily = FontFamily(
-    Font(R.font.uthmanic_hafs)
+    Font(R.font.uthmanic_script)
+)
+
+val indopakFontFamily = FontFamily(
+    Font(R.font.indopak)
 )
 
 val surahNamesFontFamily = FontFamily(
@@ -137,6 +143,8 @@ fun QuranScreen(
                 val showTranslation by viewModel.showTranslation.collectAsState()
                 val arabicFontSize by viewModel.arabicFontSize.collectAsState()
 
+                val arabicFont by viewModel.arabicFont.collectAsState()
+                
                 QuranSettingsSubView(
                     translations = translations,
                     selectedIds = selectedTranslationIds,
@@ -144,9 +152,11 @@ fun QuranScreen(
                     downloadProgress = downloadProgress,
                     showTranslation = showTranslation,
                     fontSize = arabicFontSize,
+                    selectedFont = arabicFont,
                     onToggle = { viewModel.toggleTranslation(it) },
                     onToggleShowTranslation = { viewModel.toggleShowTranslation() },
                     onFontSizeChange = { viewModel.updateFontSize(it) },
+                    onFontChange = { viewModel.updateArabicFont(it) },
                     onDownload = { viewModel.downloadTranslation(it) },
                     onResetCache = { viewModel.clearQuranCache() },
                     onBack = { viewMode = previousViewMode }
@@ -193,14 +203,14 @@ fun QuranScreen(
 }
 
 @Composable
-fun SurahNumberBadge(number: Int) {
+fun QuranNumberBadge(number: Int, badgeSize: androidx.compose.ui.unit.Dp = 42.dp) {
     val primaryColor = MaterialTheme.colorScheme.primary
     val badgeColor = primaryColor.copy(alpha = 0.1f)
     val numberColor = primaryColor
     
     Box(
         modifier = Modifier
-            .size(42.dp)
+            .size(badgeSize)
             .drawBehind {
                 val path = Path().apply {
                     val points = 12
@@ -222,9 +232,10 @@ fun SurahNumberBadge(number: Int) {
             },
         contentAlignment = androidx.compose.ui.Alignment.Center
     ) {
+        val fontSize = if (badgeSize < 40.dp) 10.sp else 12.sp
         Text(
             text = number.toString(),
-            fontSize = 12.sp,
+            fontSize = fontSize,
             fontWeight = FontWeight.Bold,
             color = numberColor
         )
@@ -254,7 +265,7 @@ fun SurahListItem(
                 .fillMaxWidth(),
             verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
         ) {
-            SurahNumberBadge(number = metadata.number)
+            QuranNumberBadge(number = metadata.number)
             
             Spacer(modifier = Modifier.width(16.dp))
             
@@ -435,12 +446,14 @@ fun QuranDetailView(
     val bookmarks by viewModel.bookmarks.collectAsState()
     val showTranslation by viewModel.showTranslation.collectAsState()
     val arabicFontSize by viewModel.arabicFontSize.collectAsState()
+    val arabicFont by viewModel.arabicFont.collectAsState()
 
     var lastAyaLoaded by remember(surahNumber) { 
         mutableStateOf(if (initialAya != null) (initialAya + 10).coerceAtLeast(20) else 20) 
     } 
     var hasScrolledToInitial by remember(surahNumber, initialAya) { mutableStateOf(false) }
     val listState = rememberLazyListState()
+    val context = LocalContext.current
     
     // Header hiding logic
     val density = LocalDensity.current
@@ -485,6 +498,52 @@ fun QuranDetailView(
                 hasScrolledToInitial = true
                 listState.animateScrollToItem(index)
             }
+        }
+    }
+
+    val sheetState = rememberModalBottomSheetState()
+    var showBottomSheet by remember { mutableStateOf(false) }
+    var selectedVerseForActions by remember { mutableStateOf<Pair<Int, List<QuranVerseEntity>>?>(null) }
+    val clipboardManager = LocalClipboardManager.current
+
+    if (showBottomSheet && selectedVerseForActions != null) {
+        ModalBottomSheet(
+            onDismissRequest = { showBottomSheet = false },
+            sheetState = sheetState,
+            containerColor = Color.Transparent,
+            dragHandle = null,
+            scrimColor = Color.Black.copy(alpha = 0.4f)
+        ) {
+            VerseActionBottomSheet(
+                surahNumber = surahNumber,
+                surahName = surahName,
+                ayaNumber = selectedVerseForActions!!.first,
+                verses = selectedVerseForActions!!.second,
+                isBookmarked = bookmarks.any { it.startsWith("$surahNumber:${selectedVerseForActions!!.first}:") },
+                onBookmark = {
+                    viewModel.toggleBookmark(surahNumber, selectedVerseForActions!!.first, surahName)
+                    showBottomSheet = false
+                },
+                onCopyVerse = {
+                    val arabicText = selectedVerseForActions!!.second.first().arabicText
+                    val copyText = "$arabicText\n\n($surahName ${surahNumber}:${selectedVerseForActions!!.first})"
+                    clipboardManager.setText(AnnotatedString(copyText))
+                    Toast.makeText(context, "Arabic text copied", Toast.LENGTH_SHORT).show()
+                    showBottomSheet = false
+                },
+                onCopyTranslation = {
+                    val translationText = selectedVerseForActions!!.second
+                        .filter { it.translationId != "arabic_base" }
+                        .map { verse ->
+                            val name = translations.find { it.id == verse.translationId }?.name ?: verse.translationId
+                            "$name: ${verse.translationText}"
+                        }.joinToString("\n")
+                    val copyText = "$translationText\n\n($surahName ${surahNumber}:${selectedVerseForActions!!.first})"
+                    clipboardManager.setText(AnnotatedString(copyText))
+                    Toast.makeText(context, "Translation copied", Toast.LENGTH_SHORT).show()
+                    showBottomSheet = false
+                }
+            )
         }
     }
 
@@ -548,12 +607,14 @@ fun QuranDetailView(
                             VerseItem(
                                 aya = aya, 
                                 verses = versesForAya,
-                                isBookmarked = bookmarks.any { it.startsWith("$surahNumber:$aya:") },
                                 showTranslation = showTranslation,
                                 arabicFontSize = arabicFontSize,
-                                onBookmark = { viewModel.toggleBookmark(surahNumber, aya, surahName) }
+                                arabicFont = arabicFont,
+                                onClick = {
+                                    selectedVerseForActions = aya to versesForAya
+                                    showBottomSheet = true
+                                }
                             )
-                            HorizontalDivider()
                         }
                     }
                     
@@ -579,48 +640,53 @@ fun QuranDetailView(
 fun VerseItem(
     aya: Int, 
     verses: List<QuranVerseEntity>,
-    isBookmarked: Boolean,
     showTranslation: Boolean,
     arabicFontSize: Int,
-    onBookmark: () -> Unit
+    arabicFont: String,
+    onClick: () -> Unit
 ) {
+    val fontFamily = when (arabicFont) {
+        "indopak" -> indopakFontFamily
+        else -> uthmanicFontFamily
+    }
+
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(16.dp)
+            .clickable { onClick() }
+            .padding(horizontal = 16.dp, vertical = 8.dp)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.End,
-            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = androidx.compose.ui.Alignment.Top
         ) {
-            IconButton(onClick = onBookmark) {
-                Icon(
-                    imageVector = if (isBookmarked) Icons.Default.Bookmark else Icons.Default.BookmarkAdd,
-                    contentDescription = if (isBookmarked) "Remove Bookmark" else "Bookmark Aya $aya",
-                    tint = if (isBookmarked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
-                    modifier = Modifier.size(20.dp)
-                )
-            }
-            Spacer(modifier = Modifier.weight(1f))
+            // Ayah number with same icon as surah numbering
+            QuranNumberBadge(number = aya, badgeSize = 36.dp)
+            
+            Spacer(modifier = Modifier.width(16.dp))
+            
             Text(
                 text = verses.first().arabicText,
                 style = MaterialTheme.typography.headlineSmall,
                 textAlign = androidx.compose.ui.text.style.TextAlign.End,
-                fontFamily = uthmanicFontFamily,
+                fontFamily = fontFamily,
                 fontSize = arabicFontSize.sp,
-                lineHeight = (arabicFontSize * 1.8).sp
+                lineHeight = (arabicFontSize * 1.8).sp,
+                modifier = Modifier.weight(1f)
             )
         }
-        Spacer(modifier = Modifier.height(12.dp))
+        
+        Spacer(modifier = Modifier.height(4.dp))
         
         // Translations
         if (showTranslation) {
             verses.forEach { verse ->
                 Column(modifier = Modifier.padding(bottom = 8.dp)) {
                     Text(
-                        text = "${aya}. ${verse.translationText}",
+                        text = verse.translationText,
                         style = MaterialTheme.typography.bodyMedium,
+                        color = Color.DarkGray,
                         modifier = Modifier.fillMaxWidth()
                     )
                     if (!verse.footnotes.isNullOrBlank() && verse.footnotes.trim().isNotEmpty()) {
@@ -637,6 +703,129 @@ fun VerseItem(
     }
 }
 
+@Composable
+fun VerseActionBottomSheet(
+    surahNumber: Int,
+    surahName: String,
+    ayaNumber: Int,
+    verses: List<QuranVerseEntity>,
+    isBookmarked: Boolean,
+    onBookmark: () -> Unit,
+    onCopyVerse: () -> Unit,
+    onCopyTranslation: () -> Unit
+) {
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(16.dp),
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(28.dp),
+        color = Color.White,
+        tonalElevation = 8.dp,
+        shadowElevation = 12.dp
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 24.dp, horizontal = 16.dp)
+        ) {
+            // Header
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+            ) {
+                QuranNumberBadge(number = ayaNumber, badgeSize = 32.dp)
+                Spacer(modifier = Modifier.width(16.dp))
+                Column {
+                    Text(
+                        text = surahName,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = "Verse $ayaNumber",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+            }
+            
+            Spacer(modifier = Modifier.height(24.dp))
+            
+            // Actions
+            Column(modifier = Modifier.fillMaxWidth()) {
+                ListItem(
+                    headlineContent = { 
+                        Text(
+                            if (isBookmarked) "Remove Bookmark" else "Add Bookmark",
+                            style = MaterialTheme.typography.bodyLarge,
+                            fontWeight = FontWeight.Medium
+                        ) 
+                    },
+                    leadingContent = { 
+                        Icon(
+                            if (isBookmarked) Icons.Default.Bookmark else Icons.Default.BookmarkAdd, 
+                            contentDescription = null,
+                            tint = if (isBookmarked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                        ) 
+                    },
+                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                    modifier = Modifier.clickable { onBookmark() }
+                )
+                
+                HorizontalDivider(
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.1f)
+                )
+                
+                ListItem(
+                    headlineContent = { 
+                        Text(
+                            "Copy Verse",
+                            style = MaterialTheme.typography.bodyLarge,
+                            fontWeight = FontWeight.Medium
+                        ) 
+                    },
+                    leadingContent = { 
+                        Icon(
+                            Icons.Default.ContentCopy, 
+                            contentDescription = null, 
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        ) 
+                    },
+                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                    modifier = Modifier.clickable { onCopyVerse() }
+                )
+
+                HorizontalDivider(
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.1f)
+                )
+
+                ListItem(
+                    headlineContent = { 
+                        Text(
+                            "Copy Translation",
+                            style = MaterialTheme.typography.bodyLarge,
+                            fontWeight = FontWeight.Medium
+                        ) 
+                    },
+                    leadingContent = { 
+                        Icon(
+                            Icons.Default.Translate, 
+                            contentDescription = null, 
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        ) 
+                    },
+                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                    modifier = Modifier.clickable { onCopyTranslation() }
+                )
+            }
+        }
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun QuranSettingsSubView(
@@ -646,9 +835,11 @@ fun QuranSettingsSubView(
     downloadProgress: Float?,
     showTranslation: Boolean,
     fontSize: Int,
+    selectedFont: String,
     onToggle: (String) -> Unit,
     onToggleShowTranslation: () -> Unit,
     onFontSizeChange: (Int) -> Unit,
+    onFontChange: (String) -> Unit,
     onDownload: (String) -> Unit,
     onResetCache: () -> Unit,
     onBack: () -> Unit
@@ -702,6 +893,28 @@ fun QuranSettingsSubView(
                         valueRange = 16f..48f,
                         steps = 32
                     )
+                }
+            )
+            HorizontalDivider()
+
+            ListItem(
+                headlineContent = { Text("Arabic Font") },
+                supportingContent = {
+                    Row(
+                        modifier = Modifier.padding(top = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        FilterChip(
+                            selected = selectedFont == "uthmanic",
+                            onClick = { onFontChange("uthmanic") },
+                            label = { Text("Uthmanic") }
+                        )
+                        FilterChip(
+                            selected = selectedFont == "indopak",
+                            onClick = { onFontChange("indopak") },
+                            label = { Text("IndoPak") }
+                        )
+                    }
                 }
             )
             HorizontalDivider()
@@ -767,49 +980,120 @@ fun QuranBookmarksSubView(
     Scaffold(
         topBar = {
             AppHeader(
-                title = "Reading History",
+                title = "Bookmarks",
                 onBack = onBack
             )
         }
     ) { padding ->
         if (bookmarks.isEmpty()) {
-            Box(
+            Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(padding),
-                contentAlignment = androidx.compose.ui.Alignment.Center
+                    .padding(padding)
+                    .padding(32.dp),
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally
             ) {
-                Text("No bookmarks yet. Save your progress while reading!")
+                Icon(
+                    Icons.Default.MenuBook,
+                    contentDescription = null,
+                    modifier = Modifier.size(64.dp),
+                    tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)
+                )
+                Spacer(modifier = Modifier.height(24.dp))
+                Text(
+                    text = "The best among you are those who learn the Quran and teach it.",
+                    style = MaterialTheme.typography.bodyLarge,
+                    textAlign = TextAlign.Center,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontStyle = androidx.compose.ui.text.font.FontStyle.Italic
+                )
+                Spacer(modifier = Modifier.height(16.dp))
+                Text(
+                    text = "Start your journey by adding bookmarks while reading.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    textAlign = TextAlign.Center,
+                    color = MaterialTheme.colorScheme.outline
+                )
             }
         } else {
             LazyColumn(
                 modifier = Modifier
                     .padding(padding)
-                    .fillMaxSize()
+                    .fillMaxSize(),
+                contentPadding = PaddingValues(vertical = 8.dp)
             ) {
                 items(bookmarks) { entry ->
                     val parts = entry.split(":")
                     if (parts.size >= 4) {
-                        val surahNum = parts[0]
+                        val surahNum = parts[0].toIntOrNull() ?: 1
                         val ayaNum = parts[1]
-                        val surahName = parts[2]
                         val timestamp = parts[3].toLongOrNull() ?: 0L
                         val dateStr = dateFormat.format(Date(timestamp))
+                        
+                        val metadata = SurahData.surahs[surahNum - 1]
 
-                        ListItem(
-                            headlineContent = { Text(surahName) },
-                            supportingContent = { Text("Aya $ayaNum • $dateStr") },
-                            leadingContent = {
-                                Icon(Icons.Default.Bookmark, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                            },
-                            trailingContent = {
-                                IconButton(onClick = { onRemove(entry) }) {
-                                    Icon(Icons.Default.Delete, contentDescription = "Remove", tint = MaterialTheme.colorScheme.error)
+                        Card(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 6.dp)
+                                .clickable { onSelect(entry) },
+                            shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
+                            colors = CardDefaults.cardColors(containerColor = Color.White),
+                            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .padding(12.dp)
+                                    .fillMaxWidth(),
+                                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                            ) {
+                                QuranNumberBadge(number = surahNum)
+                                
+                                Spacer(modifier = Modifier.width(16.dp))
+                                
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = metadata.name,
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color.Black
+                                    )
+                                    Text(
+                                        text = "Aya $ayaNum • $dateStr",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                    Text(
+                                        text = metadata.meaning,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = Color.Gray
+                                    )
                                 }
-                            },
-                            modifier = Modifier.clickable { onSelect(entry) }
-                        )
-                        HorizontalDivider()
+                                
+                                Column(horizontalAlignment = androidx.compose.ui.Alignment.End) {
+                                    Text(
+                                        text = "surah${metadata.number.toString().padStart(3, '0')}",
+                                        style = MaterialTheme.typography.headlineSmall,
+                                        fontFamily = surahNamesFontFamily,
+                                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.8f),
+                                        modifier = Modifier.padding(bottom = 4.dp)
+                                    )
+                                    IconButton(
+                                        onClick = { onRemove(entry) },
+                                        modifier = Modifier.size(32.dp)
+                                    ) {
+                                        Icon(
+                                            Icons.Default.DeleteOutline, 
+                                            contentDescription = "Remove", 
+                                            tint = MaterialTheme.colorScheme.error.copy(alpha = 0.7f),
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }

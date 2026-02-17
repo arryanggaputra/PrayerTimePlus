@@ -270,6 +270,7 @@ object PrayerPreferences {
     private const val KEY_QURAN_LAST_READ_SURAH = "quran_last_read_surah"
     private const val KEY_QURAN_SHOW_TRANSLATION = "quran_show_translation"
     private const val KEY_QURAN_FONT_SIZE = "quran_font_size"
+    private const val KEY_QURAN_ARABIC_FONT = "quran_arabic_font"
 
     fun getQuranSelectedTranslations(context: Context): List<String> {
         val stored = getPreferences(context).getString(KEY_QURAN_SELECTED_TRANSLATIONS, null)
@@ -299,6 +300,14 @@ object PrayerPreferences {
 
     fun setQuranFontSize(context: Context, size: Int) {
         getPreferences(context).edit().putInt(KEY_QURAN_FONT_SIZE, size).apply()
+    }
+
+    fun getQuranArabicFont(context: Context): String {
+        return getPreferences(context).getString(KEY_QURAN_ARABIC_FONT, "uthmanic") ?: "uthmanic"
+    }
+
+    fun setQuranArabicFont(context: Context, fontName: String) {
+        getPreferences(context).edit().putString(KEY_QURAN_ARABIC_FONT, fontName).apply()
     }
 
     fun saveQuranLastReadSurah(context: Context, surahNumber: Int) {
