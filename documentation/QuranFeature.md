@@ -14,6 +14,7 @@ The Quran feature is designed to provide a premium, immersive, and highly custom
 
 ### 1. Surah List & Search
 - **Scroll Persistence**: Search results and scroll position are preserved when navigating between list and detail views.
+- **Auto-Hiding Search Bar**: The search bar smoothly slides up and disappears on scroll down to maximize reading space, and reappears on scroll up for quick access.
 - **Dynamic Localization**: Surah names and meanings are fetched dynamically from the **Quran.com API**.
 - **Language Sync**: Meanings automatically update based on the user's selected translation (e.g., Indonesian shows "Sapi Betina" for Al-Baqarah).
 - **Search**: A card-style persistent search bar allows users to filter by Surah name or meaning instantly.

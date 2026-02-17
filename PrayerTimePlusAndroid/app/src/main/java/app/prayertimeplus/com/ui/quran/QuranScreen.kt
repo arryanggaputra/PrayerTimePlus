@@ -322,7 +322,8 @@ fun SurahListContent(
     onSurahClick: (Int) -> Unit,
     listState: androidx.compose.foundation.lazy.LazyListState,
     modifier: Modifier = Modifier,
-    selectedSurahIndex: Int? = null
+    selectedSurahIndex: Int? = null,
+    topPadding: Dp = 0.dp
 ) {
     val filteredSurahs = remember(searchQuery, surahList) {
         surahList.filter { 
@@ -334,7 +335,7 @@ fun SurahListContent(
     LazyColumn(
         state = listState,
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(bottom = 16.dp)
+        contentPadding = PaddingValues(top = topPadding, bottom = 16.dp)
     ) {
         items(filteredSurahs) { metadata ->
             SurahListItem(
@@ -357,8 +358,24 @@ fun QuranListView(
     onOpenSettings: () -> Unit,
     onOpenBookmarks: () -> Unit
 ) {
+    val density = LocalDensity.current
+    val searchBarHeight = 100.dp
+    val searchBarHeightPx = with(density) { searchBarHeight.toPx() }
+    val searchBarOffsetHeightPx = remember { mutableStateOf(0f) }
+
+    val nestedScrollConnection = remember {
+        object : NestedScrollConnection {
+            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                val delta = available.y
+                val newOffset = searchBarOffsetHeightPx.value + delta
+                searchBarOffsetHeightPx.value = newOffset.coerceIn(-searchBarHeightPx, 0f)
+                return Offset.Zero
+            }
+        }
+    }
 
     Scaffold(
+        modifier = Modifier.nestedScroll(nestedScrollConnection),
         topBar = {
             AppHeader(
                 title = "Al-Quran",
@@ -373,17 +390,28 @@ fun QuranListView(
             )
         }
     ) { padding ->
-        Column(
+        Box(
             modifier = Modifier
                 .padding(padding)
                 .fillMaxSize()
                 .background(Color(0xFFFCFCFC))
         ) {
+            val surahList by viewModel.surahList.collectAsState()
+            SurahListContent(
+                surahList = surahList,
+                searchQuery = searchQuery,
+                onSurahClick = onSurahClick,
+                listState = surahListState,
+                topPadding = searchBarHeight
+            )
+            
             // Card-style Search Bar
             Surface(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(16.dp),
+                    .offset { IntOffset(x = 0, y = searchBarOffsetHeightPx.value.roundToInt()) }
+                    .padding(16.dp)
+                    .zIndex(1f),
                 shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
                 color = Color.White,
                 shadowElevation = 2.dp
@@ -428,14 +456,6 @@ fun QuranListView(
                     }
                 }
             }
-            
-            val surahList by viewModel.surahList.collectAsState()
-            SurahListContent(
-                surahList = surahList,
-                searchQuery = searchQuery,
-                onSurahClick = onSurahClick,
-                listState = surahListState
-            )
         }
     }
 }
