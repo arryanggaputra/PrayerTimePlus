@@ -2,22 +2,14 @@ import SwiftUI
 
 struct SurahListItem: View {
     let metadata: SurahMetadata
-    let onClick: () -> Unit
+    let onClick: () -> Void // Fix: Use Swift's Void instead of Unit
     let isSelected: Bool
     
     var body: some View {
         Button(action: onClick) {
             HStack(spacing: 16) {
                 // Surah Number with Badge
-                ZStack {
-                    Circle()
-                        .fill(Color.greenPrimary.opacity(0.1))
-                        .frame(width: 40, height: 40)
-                    
-                    Text("\(metadata.number)")
-                        .font(.system(size: 14, weight: .bold))
-                        .foregroundColor(.greenPrimary)
-                }
+                QuranNumberBadge(number: metadata.number, badgeSize: 48)
                 
                 VStack(alignment: .leading, spacing: 2) {
                     Text(metadata.name)
@@ -32,8 +24,9 @@ struct SurahListItem: View {
                 Spacer()
                 
                 VStack(alignment: .trailing, spacing: 2) {
-                    Text(metadata.arabicName)
-                        .font(.custom("SurahNamesV4", size: 22)) // Using custom surah name font
+                    // Calligraphic Surah Name using v4 font mapped to surahXXX
+                    Text(String(format: "surah%03d", metadata.number))
+                        .font(.custom("surah-name-v4", size: 32))
                         .foregroundColor(.greenPrimary)
                     
                     Text("\(metadata.verseCount) Verses")

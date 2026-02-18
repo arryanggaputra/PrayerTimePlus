@@ -122,15 +122,26 @@ struct QuranDetailView: View {
         }
         .sheet(isPresented: $showBottomSheet) {
             if let selected = selectedVerse {
-                VerseActionBottomSheet(
-                    surahNumber: surahNumber,
-                    surahName: surahName,
-                    ayaNumber: selected.0,
-                    verses: selected.1,
-                    viewModel: viewModel,
-                    onDismiss: { showBottomSheet = false }
-                )
-                .presentationDetents([.medium, .large])
+                if #available(iOS 16.0, *) {
+                    VerseActionBottomSheet(
+                        surahNumber: surahNumber,
+                        surahName: surahName,
+                        ayaNumber: selected.0,
+                        verses: selected.1,
+                        viewModel: viewModel,
+                        onDismiss: { showBottomSheet = false }
+                    )
+                    .presentationDetents([.medium, .large])
+                } else {
+                    VerseActionBottomSheet(
+                        surahNumber: surahNumber,
+                        surahName: surahName,
+                        ayaNumber: selected.0,
+                        verses: selected.1,
+                        viewModel: viewModel,
+                        onDismiss: { showBottomSheet = false }
+                    )
+                }
             }
         }
     }

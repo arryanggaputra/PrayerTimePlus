@@ -18,21 +18,13 @@ struct VerseRow: View {
             
             HStack(alignment: .top) {
                 // Aya Badge
-                ZStack {
-                    Circle()
-                        .stroke(Color.greenPrimary.opacity(0.3), lineWidth: 1)
-                        .frame(width: 32, height: 32)
-                    
-                    Text("\(aya)")
-                        .font(.caption2)
-                        .scaleEffect(0.8)
-                }
-                .padding(.top, 4)
+                QuranNumberBadge(number: aya, badgeSize: 40)
+                    .padding(.top, 4)
                 
                 Spacer()
                 
                 Text(arabicVerse.text)
-                    .font(.custom(viewModel.arabicFont == "uthmanic" ? "UthmanicHafsV22" : "IndoPak", size: viewModel.arabicFontSize))
+                    .font(.custom(viewModel.arabicFont == "uthmanic" ? "KFGQPCHAFSUthmanicScript-Regula" : "IndoPak", size: viewModel.arabicFontSize))
                     .multilineTextAlignment(.trailing)
                     .lineSpacing(10)
                     .foregroundColor(.primary)

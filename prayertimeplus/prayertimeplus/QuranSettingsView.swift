@@ -97,12 +97,23 @@ struct QuranBookmarksView: View {
             
             if viewModel.bookmarks.isEmpty {
                 Spacer()
-                VStack {
-                    Image(systemName: "bookmark.slash")
+                VStack(spacing: 24) {
+                    Image(systemName: "bookmark")
                         .font(.system(size: 64))
-                        .foregroundColor(.gray.opacity(0.3))
-                    Text("No bookmarks yet")
-                        .foregroundColor(.gray)
+                        .foregroundColor(Color.greenPrimary.opacity(0.5))
+                    
+                    Text("The best among you are those who learn the Quran and teach it.")
+                        .font(.headline)
+                        .italic()
+                        .multilineTextAlignment(.center)
+                        .foregroundColor(.primary)
+                        .padding(.horizontal, 32)
+                    
+                    Text("Start your journey by adding bookmarks while reading.")
+                        .font(.subheadline)
+                        .foregroundColor(.secondary)
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal, 32)
                 }
                 Spacer()
             } else {

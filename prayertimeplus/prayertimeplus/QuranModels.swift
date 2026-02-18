@@ -11,7 +11,6 @@ struct TranslationItem: Codable, Identifiable, Equatable {
     
     enum CodingKeys: String, CodingKey {
         case id, language, translator, source
-        case name = "translator" // Fallback name to translator if name_in_language is missing
         case name_in_language
     }
     
@@ -75,6 +74,16 @@ struct ChapterItem: Codable, Identifiable {
         revelationPlace = try container.decode(String.self, forKey: .revelationPlace)
         let wrapper = try container.decode(TranslatedName.self, forKey: .translatedNameWrapper)
         translatedName = wrapper.name
+    }
+    // Add Encodable conformance
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(id, forKey: .id)
+        try container.encode(nameSmall, forKey: .nameSmall)
+        try container.encode(nameArabic, forKey: .nameArabic)
+        try container.encode(versesCount, forKey: .versesCount)
+        try container.encode(revelationPlace, forKey: .revelationPlace)
+        try container.encode(TranslatedName(name: translatedName), forKey: .translatedNameWrapper)
     }
 }
 

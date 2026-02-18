@@ -43,15 +43,15 @@
 
 /* Begin PBXFileReference section */
 		25F9352C57C131CEDBA3BCCD /* adzan_short.caf */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = file; name = adzan_short.caf; path = prayertimeplus/adzan_short.caf; sourceTree = "<group>"; };
-		30030E757226F6F6908DF9A5 /* bismillah.svg */ = {isa = PBXFileReference; includeInIndex = 1; name = bismillah.svg; path = prayertimeplus/bismillah.svg; sourceTree = "<group>"; };
-		39C8C8F907B4D9B2D055742C /* indopak.ttf */ = {isa = PBXFileReference; includeInIndex = 1; name = indopak.ttf; path = prayertimeplus/indopak.ttf; sourceTree = "<group>"; };
-		43466149E6F8E1D12A305138 /* surah_name_v4.ttf */ = {isa = PBXFileReference; includeInIndex = 1; name = surah_name_v4.ttf; path = prayertimeplus/surah_name_v4.ttf; sourceTree = "<group>"; };
+		30030E757226F6F6908DF9A5 /* bismillah.svg */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text; name = bismillah.svg; path = prayertimeplus/bismillah.svg; sourceTree = "<group>"; };
+		39C8C8F907B4D9B2D055742C /* indopak.ttf */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = file; name = indopak.ttf; path = prayertimeplus/indopak.ttf; sourceTree = "<group>"; };
+		43466149E6F8E1D12A305138 /* surah_name_v4.ttf */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = file; name = surah_name_v4.ttf; path = prayertimeplus/surah_name_v4.ttf; sourceTree = "<group>"; };
 		C6A68C3E2F0EAE0D0075675F /* prayer widget.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = "prayer widget.appex"; sourceTree = BUILT_PRODUCTS_DIR; };
 		C6A68C402F0EAE0D0075675F /* WidgetKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = WidgetKit.framework; path = System/Library/Frameworks/WidgetKit.framework; sourceTree = SDKROOT; };
 		C6A68C422F0EAE0D0075675F /* SwiftUI.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = SwiftUI.framework; path = System/Library/Frameworks/SwiftUI.framework; sourceTree = SDKROOT; };
 		C6A68C5D2F0EB92F0075675F /* Prayer Time Plus WidgetExtension.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = "Prayer Time Plus WidgetExtension.entitlements"; sourceTree = "<group>"; };
 		C6EDAA5E2F0E9BC000F0B9EB /* Prayer Time Plus.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "Prayer Time Plus.app"; sourceTree = BUILT_PRODUCTS_DIR; };
-		CEA6044E43BDA446DC1A374F /* uthmanic_hafs_v22.ttf */ = {isa = PBXFileReference; includeInIndex = 1; name = uthmanic_hafs_v22.ttf; path = prayertimeplus/uthmanic_hafs_v22.ttf; sourceTree = "<group>"; };
+		CEA6044E43BDA446DC1A374F /* uthmanic_hafs_v22.ttf */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = file; name = uthmanic_hafs_v22.ttf; path = prayertimeplus/uthmanic_hafs_v22.ttf; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -75,8 +75,6 @@
 		};
 		C6EDAA602F0E9BC000F0B9EB /* prayertimeplus */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
-			exceptions = (
-			);
 			path = prayertimeplus;
 			sourceTree = "<group>";
 		};

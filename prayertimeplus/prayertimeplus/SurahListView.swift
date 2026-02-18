@@ -64,18 +64,20 @@ struct SurahListView: View {
                 .coordinateSpace(name: "scroll")
                 .onPreferenceChange(ScrollOffsetPreferenceKey.self) { value in
                     let delta = value - lastOffset
-                    lastOffset = value
                     
-                    // Sliding logic: hide on scroll down (negative value), show on scroll up (positive value)
-                    withAnimation(.easeInOut(duration: 0.2)) {
-                        if value > -50 {
-                            searchBarOffset = 0
-                        } else if delta < 0 {
-                            searchBarOffset = -searchBarHeight - 40 // Hide
-                        } else if delta > 0 {
-                            searchBarOffset = 0 // Show
+                    // Sliding logic: hide on scroll down, show on scroll up
+                    // Adjust sensitivity with a small threshold
+                    if abs(delta) > 0.5 {
+                        let newOffset = searchBarOffset + delta
+                        withAnimation(.interactiveSpring()) {
+                            if value > -20 {
+                                searchBarOffset = 0 // sticky top
+                            } else {
+                                searchBarOffset = min(0, max(-searchBarHeight - 40, newOffset))
+                            }
                         }
                     }
+                    lastOffset = value
                 }
                 
                 // Sliding Search Bar

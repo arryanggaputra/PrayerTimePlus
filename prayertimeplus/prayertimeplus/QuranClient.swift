@@ -27,7 +27,7 @@ class QuranClient {
         return result.translations
     }
     
-    func getSurahArabic(suraNumber: Int, fromAya: Int? = nil, toAya: Int? = null) async throws -> [VerseText] {
+    func getSurahArabic(suraNumber: Int, fromAya: Int? = nil, toAya: Int? = nil) async throws -> [VerseText] {
         var urlString = "\(alQuranBaseURL)/api/quran/\(suraNumber)"
         var components = URLComponents(string: urlString)
         var queryItems: [URLQueryItem] = []
@@ -48,7 +48,7 @@ class QuranClient {
         return result.verses
     }
     
-    func getSurahTranslation(translationId: String, suraNumber: Int, fromAya: Int? = nil, toAya: Int? = null) async throws -> [VerseText] {
+    func getSurahTranslation(translationId: String, suraNumber: Int, fromAya: Int? = nil, toAya: Int? = nil) async throws -> [VerseText] {
         let urlString = "\(alQuranBaseURL)/api/translations/\(translationId)/\(suraNumber)"
         var components = URLComponents(string: urlString)
         var queryItems: [URLQueryItem] = []
