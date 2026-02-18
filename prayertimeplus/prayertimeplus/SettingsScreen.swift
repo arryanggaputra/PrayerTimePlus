@@ -69,6 +69,18 @@ struct SettingsScreen: View {
                             
                             // Prayer Tracker Toggle
                             PrayerTrackerToggleRow(viewModel: viewModel)
+                            
+                            // Features Section
+                            VStack(alignment: .leading, spacing: 8) {
+                                Text("Experimental Features")
+                                    .font(.caption)
+                                    .fontWeight(.bold)
+                                    .foregroundColor(.greenPrimary)
+                                    .padding(.horizontal, 16)
+                                    .padding(.top, 8)
+                                
+                                QuranToggleRow(viewModel: viewModel)
+                            }
                         }
                         .padding(20)
                         .padding(.top, 10)
@@ -147,6 +159,46 @@ struct PrayerTrackerToggleRow: View {
                 get: { viewModel.isPrayerTrackerEnabled },
                 set: { newValue in
                     viewModel.togglePrayerTracker(enabled: newValue)
+                }
+            ))
+            .labelsHidden()
+            .tint(.greenPrimary)
+        }
+        .padding(16)
+        .background(Color.white)
+        .cornerRadius(16)
+        .shadow(color: Color.black.opacity(0.05), radius: 10, x: 0, y: 2)
+    }
+}
+
+// MARK: - Quran Toggle Row
+struct QuranToggleRow: View {
+    @ObservedObject var viewModel: PrayerViewModel
+    
+    var body: some View {
+        HStack(spacing: 16) {
+            Image(systemName: "book.fill")
+                .font(.system(size: 20))
+                .foregroundColor(.greenPrimary)
+                .frame(width: 32, height: 32)
+            
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Al-Quran")
+                    .font(.system(size: 16, weight: .medium))
+                    .foregroundColor(.primary)
+                
+                Text("Enable Quran reading feature")
+                    .font(.caption)
+                    .foregroundColor(.gray)
+                    .lineLimit(2)
+            }
+            
+            Spacer()
+            
+            Toggle("", isOn: Binding(
+                get: { viewModel.isQuranEnabled },
+                set: { newValue in
+                    viewModel.toggleQuran(enabled: newValue)
                 }
             ))
             .labelsHidden()

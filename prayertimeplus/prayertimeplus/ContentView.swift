@@ -27,20 +27,28 @@ struct ContentView: View {
                         }
                         .tag(1)
                     
+                    if viewModel.isQuranEnabled {
+                        QuranScreen()
+                            .tabItem {
+                                Label("Quran", systemImage: "book")
+                            }
+                            .tag(2)
+                    }
+                    
                     // Tracker Tab (only when Prayer Tracker is enabled)
                     if viewModel.isPrayerTrackerEnabled {
                         TrackerScreen(viewModel: viewModel)
                             .tabItem {
                                 Label("Tracker", systemImage: "chart.bar.fill")
                             }
-                            .tag(2)
+                            .tag(viewModel.isQuranEnabled ? 3 : 2)
                     }
                     
                     SettingsScreen(viewModel: viewModel)
                         .tabItem {
                             Label("Settings", systemImage: "gearshape")
                         }
-                        .tag(viewModel.isPrayerTrackerEnabled ? 3 : 2)
+                        .tag(viewModel.isPrayerTrackerEnabled ? (viewModel.isQuranEnabled ? 4 : 3) : (viewModel.isQuranEnabled ? 3 : 2))
                 }
                 .accentColor(.greenPrimary)
             }

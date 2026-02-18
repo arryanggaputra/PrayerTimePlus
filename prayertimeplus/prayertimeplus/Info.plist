@@ -43,5 +43,11 @@
 	<array>
 		<string>fetch</string>
 	</array>
+	<key>UIAppFonts</key>
+	<array>
+		<string>indopak.ttf</string>
+		<string>surah_name_v4.ttf</string>
+		<string>uthmanic_hafs_v22.ttf</string>
+	</array>
 </dict>
 </plist>

@@ -8,9 +8,13 @@
 
 /* Begin PBXBuildFile section */
 		41038E4A675CA9B25877CE7A /* adzan_short.caf in Resources */ = {isa = PBXBuildFile; fileRef = 25F9352C57C131CEDBA3BCCD /* adzan_short.caf */; };
+		6BE5A8C0F70369F97E82E4DF /* bismillah.svg in Resources */ = {isa = PBXBuildFile; fileRef = 30030E757226F6F6908DF9A5 /* bismillah.svg */; };
+		B037DA667440CE7D313000D1 /* surah_name_v4.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 43466149E6F8E1D12A305138 /* surah_name_v4.ttf */; };
+		C0CC6643533A5B4C499EBDCC /* uthmanic_hafs_v22.ttf in Resources */ = {isa = PBXBuildFile; fileRef = CEA6044E43BDA446DC1A374F /* uthmanic_hafs_v22.ttf */; };
 		C6A68C412F0EAE0D0075675F /* WidgetKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = C6A68C402F0EAE0D0075675F /* WidgetKit.framework */; };
 		C6A68C432F0EAE0D0075675F /* SwiftUI.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = C6A68C422F0EAE0D0075675F /* SwiftUI.framework */; };
 		C6A68C542F0EAE0E0075675F /* prayer widget.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = C6A68C3E2F0EAE0D0075675F /* prayer widget.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		E2F6C4FD2105073DF6D5051F /* indopak.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 39C8C8F907B4D9B2D055742C /* indopak.ttf */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -39,11 +43,15 @@
 
 /* Begin PBXFileReference section */
 		25F9352C57C131CEDBA3BCCD /* adzan_short.caf */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = file; name = adzan_short.caf; path = prayertimeplus/adzan_short.caf; sourceTree = "<group>"; };
+		30030E757226F6F6908DF9A5 /* bismillah.svg */ = {isa = PBXFileReference; includeInIndex = 1; name = bismillah.svg; path = prayertimeplus/bismillah.svg; sourceTree = "<group>"; };
+		39C8C8F907B4D9B2D055742C /* indopak.ttf */ = {isa = PBXFileReference; includeInIndex = 1; name = indopak.ttf; path = prayertimeplus/indopak.ttf; sourceTree = "<group>"; };
+		43466149E6F8E1D12A305138 /* surah_name_v4.ttf */ = {isa = PBXFileReference; includeInIndex = 1; name = surah_name_v4.ttf; path = prayertimeplus/surah_name_v4.ttf; sourceTree = "<group>"; };
 		C6A68C3E2F0EAE0D0075675F /* prayer widget.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = "prayer widget.appex"; sourceTree = BUILT_PRODUCTS_DIR; };
 		C6A68C402F0EAE0D0075675F /* WidgetKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = WidgetKit.framework; path = System/Library/Frameworks/WidgetKit.framework; sourceTree = SDKROOT; };
 		C6A68C422F0EAE0D0075675F /* SwiftUI.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = SwiftUI.framework; path = System/Library/Frameworks/SwiftUI.framework; sourceTree = SDKROOT; };
 		C6A68C5D2F0EB92F0075675F /* Prayer Time Plus WidgetExtension.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = "Prayer Time Plus WidgetExtension.entitlements"; sourceTree = "<group>"; };
 		C6EDAA5E2F0E9BC000F0B9EB /* Prayer Time Plus.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "Prayer Time Plus.app"; sourceTree = BUILT_PRODUCTS_DIR; };
+		CEA6044E43BDA446DC1A374F /* uthmanic_hafs_v22.ttf */ = {isa = PBXFileReference; includeInIndex = 1; name = uthmanic_hafs_v22.ttf; path = prayertimeplus/uthmanic_hafs_v22.ttf; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -67,6 +75,8 @@
 		};
 		C6EDAA602F0E9BC000F0B9EB /* prayertimeplus */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+			);
 			path = prayertimeplus;
 			sourceTree = "<group>";
 		};
@@ -110,6 +120,10 @@
 				C6A68C3F2F0EAE0D0075675F /* Frameworks */,
 				C6EDAA5F2F0E9BC000F0B9EB /* Products */,
 				25F9352C57C131CEDBA3BCCD /* adzan_short.caf */,
+				39C8C8F907B4D9B2D055742C /* indopak.ttf */,
+				43466149E6F8E1D12A305138 /* surah_name_v4.ttf */,
+				CEA6044E43BDA446DC1A374F /* uthmanic_hafs_v22.ttf */,
+				30030E757226F6F6908DF9A5 /* bismillah.svg */,
 			);
 			sourceTree = "<group>";
 		};
@@ -218,6 +232,10 @@
 			buildActionMask = 2147483647;
 			files = (
 				41038E4A675CA9B25877CE7A /* adzan_short.caf in Resources */,
+				E2F6C4FD2105073DF6D5051F /* indopak.ttf in Resources */,
+				B037DA667440CE7D313000D1 /* surah_name_v4.ttf in Resources */,
+				C0CC6643533A5B4C499EBDCC /* uthmanic_hafs_v22.ttf in Resources */,
+				6BE5A8C0F70369F97E82E4DF /* bismillah.svg in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

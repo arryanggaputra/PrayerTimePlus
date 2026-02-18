@@ -168,4 +168,13 @@ class PrayerPreferences {
     static func isOnboardingCompleted() -> Bool {
         return sharedDefaults.bool(forKey: "onboarding_completed")
     }
+    
+    // MARK: - Al-Quran Feature Toggle
+    static func isQuranEnabled() -> Bool {
+        return sharedDefaults.bool(forKey: "quran_enabled")
+    }
+    
+    static func saveQuranEnabled(_ enabled: Bool) {
+        sharedDefaults.set(enabled, forKey: "quran_enabled")
+    }
 }

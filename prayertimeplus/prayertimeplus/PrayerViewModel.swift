@@ -29,6 +29,7 @@ class PrayerViewModel: ObservableObject {
     // Prayer Completion State
     @Published var prayerCompletions: [String: Bool] = [:]
     @Published var isPrayerTrackerEnabled: Bool = false
+    @Published var isQuranEnabled: Bool = false
     @Published var showCoachMark: Bool = false
     
     var isLocationDenied: Bool {
@@ -45,10 +46,16 @@ class PrayerViewModel: ObservableObject {
         setupTimer()
         setupLocation()
         isPrayerTrackerEnabled = PrayerPreferences.isPrayerTrackerEnabled()
+        isQuranEnabled = PrayerPreferences.isQuranEnabled()
         if isPrayerTrackerEnabled {
             loadCompletionsForToday()
         }
         NotificationManager.shared.requestAuthorization()
+    }
+    
+    func toggleQuran(enabled: Bool) {
+        isQuranEnabled = enabled
+        PrayerPreferences.saveQuranEnabled(enabled)
     }
     
     private func setupTimer() {
