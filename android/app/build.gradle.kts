@@ -21,8 +21,10 @@ android {
         applicationId = "app.prayertimeplus.com"
         minSdk = 24
         targetSdk = 35
-        versionCode = 4
-        versionName = "1.3"
+        // CI passes -PversionCode so every Play upload gets a higher code.
+        versionCode = (project.findProperty("versionCode") as String?)?.toInt() ?: 4
+        // App version lives in /VERSION, shared with iOS.
+        versionName = rootProject.file("../VERSION").readText().trim()
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

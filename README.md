@@ -31,6 +31,18 @@ cd android
 ```
 Or use the helper script: `android/run-android.sh`.
 
+## Versioning
+
+The app version for both platforms lives in [`VERSION`](VERSION). To release a new version, change
+it in a PR; Android reads it at build time and the iOS release workflow passes it to Xcode for both
+the app and the widget. Also update `MARKETING_VERSION` in Xcode so local builds match.
+Build numbers (iOS `CFBundleVersion`, Android `versionCode`) are set by CI from the run number.
+
+Merging to `main` releases automatically:
+- **iOS**: every merge touching `ios/` (or `VERSION`) is uploaded to TestFlight.
+- **Android**: a merge that changes `VERSION` is submitted to the Google Play **production** track
+  (Google review, then live). Any other merge touching `android/` goes to the **internal** track.
+
 ## Documentation
 
 - [`docs/CONTEXT.md`](docs/CONTEXT.md) — domain model and cross-platform architecture notes
