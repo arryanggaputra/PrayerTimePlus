@@ -43,8 +43,8 @@ class LocationManager: NSObject, ObservableObject, CLLocationManagerDelegate {
             let distance = loc.distance(from: lastLoc)
             let timeElapsed = Date().timeIntervalSince(lastTime)
             
-            // Only update if moved > 1000m OR time > 60s
-            shouldGeocode = distance > 1000 || timeElapsed > 60
+            // Only update if moved > 500m OR time > 60s
+            shouldGeocode = distance > 500 || timeElapsed > 60
         } else {
             // First time
             shouldGeocode = true

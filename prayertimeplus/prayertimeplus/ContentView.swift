@@ -57,7 +57,11 @@ struct ContentView: View {
         .onChange(of: scenePhase) { newPhase in
             if newPhase == .active {
                 print("App became active, refreshing data...")
-                viewModel.fetchPrayers()
+                if PrayerPreferences.useGps() {
+                    viewModel.requestLocationUpdate()
+                } else {
+                    viewModel.fetchPrayers()
+                }
             }
         }
     }

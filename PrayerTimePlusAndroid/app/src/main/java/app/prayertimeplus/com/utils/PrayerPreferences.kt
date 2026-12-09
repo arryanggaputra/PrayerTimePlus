@@ -61,6 +61,18 @@ object PrayerPreferences {
         WidgetUpdateHelper.updateWidgets(context)
     }
     
+    // Update GPS coordinates without broadcasting a widget update. Used by the widget's own
+    // background refresh so it doesn't re-trigger itself via WidgetUpdateHelper.updateWidgets().
+    fun updateGpsCoordinatesSilently(context: Context, latitude: Double, longitude: Double, city: String, country: String) {
+        getPreferences(context).edit().apply {
+            putFloat(KEY_LATITUDE, latitude.toFloat())
+            putFloat(KEY_LONGITUDE, longitude.toFloat())
+            putString(KEY_CITY, city)
+            putString(KEY_COUNTRY, country)
+            apply()
+        }
+    }
+
     fun getTimeZoneId(context: Context): String? {
         val id = getPreferences(context).getString(KEY_TIMEZONE, null)
         return if (id.isNullOrEmpty()) null else id

@@ -17,6 +17,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
@@ -392,14 +395,57 @@ class PrayerTimeWidget : AppWidgetProvider() {
                (parts.getOrNull(1)?.toIntOrNull() ?: 0)
     }
 
+    // Best-effort one-shot GPS check, reusing the same FusedLocationProviderClient flow the
+    // foreground app uses. Silently no-ops on timeout, missing permission, or lack of background
+    // location access (expected on Android 10+ when the app has no foreground presence).
+    private fun tryRefreshGpsLocation(context: Context) {
+        try {
+            val locationManager = app.prayertimeplus.com.LocationManager(context)
+            if (!locationManager.hasLocationPermission()) return
+
+            val fresh = runBlocking {
+                withTimeoutOrNull(8000L) {
+                    locationManager.getCurrentLocation().firstOrNull()
+                }
+            } ?: return
+
+            val lastLat = PrayerPreferences.getLatitude(context)
+            val lastLon = PrayerPreferences.getLongitude(context)
+            val distance = FloatArray(1)
+            android.location.Location.distanceBetween(lastLat, lastLon, fresh.latitude, fresh.longitude, distance)
+
+            if (distance[0] > 500f) {
+                Log.i("PrayerTimeWidget", "Widget detected move of ${distance[0]}m, refreshing cached location")
+                PrayerPreferences.updateGpsCoordinatesSilently(
+                    context,
+                    fresh.latitude,
+                    fresh.longitude,
+                    fresh.cityName,
+                    fresh.countryName
+                )
+            }
+        } catch (e: Exception) {
+            Log.w("PrayerTimeWidget", "Background GPS refresh attempt failed: ${e.message}")
+        }
+    }
+
     private fun fetchPrayerTimesBlocking(context: Context): List<Pair<String, String>> {
         try {
             Log.d("PrayerTimeWidget", "Calculating prayer times locally...")
 
+            // Best-effort: try a fresh GPS fix before reading cached coordinates, so the widget
+            // can self-correct after the device moves without the user opening the app.
+            // NOTE: on Android 10+, this will usually fail silently when the app has no foreground
+            // presence (no ACCESS_BACKGROUND_LOCATION) - that's expected; the reliable fix is the
+            // app-foreground fetch in PrayerViewModel.refreshLocationData().
+            if (PrayerPreferences.useGps(context)) {
+                tryRefreshGpsLocation(context)
+            }
+
             // 1. Get Location
             var lat = 0.0
             var lon = 0.0
-            
+
             if (PrayerPreferences.useGps(context)) {
                 lat = PrayerPreferences.getLatitude(context)
                 lon = PrayerPreferences.getLongitude(context)
