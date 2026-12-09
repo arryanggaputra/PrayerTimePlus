@@ -1,16 +1,9 @@
 #!/bin/bash
 
-# Navigate to the Android project directory
-# Get the directory where the script is located
+# Script now lives inside the android/ project directory itself
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-ANDROID_PROJECT_DIR="$SCRIPT_DIR/PrayerTimePlusAndroid"
 
-if [ ! -d "$ANDROID_PROJECT_DIR" ]; then
-    echo "Error: Android project directory not found at $ANDROID_PROJECT_DIR"
-    exit 1
-fi
-
-cd "$ANDROID_PROJECT_DIR"
+cd "$SCRIPT_DIR"
 
 echo "Building and installing debug APK..."
 # Use ./gradlew from the Android project directory

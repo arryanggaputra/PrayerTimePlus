@@ -13,5 +13,13 @@
 .externalNativeBuild
 .cxx
 local.properties
+.kotlin/
+*.apk
+*.aab
+release/
 
+# Xcode
 *.xcuserstate
+xcuserdata/
+DerivedData/
+.build/
