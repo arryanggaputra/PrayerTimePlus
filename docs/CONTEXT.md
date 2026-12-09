@@ -2,14 +2,14 @@
 
 Reference doc for an AI agent (or human) picking up work on either client. Focused on domain
 knowledge and architecture that isn't obvious from file names alone. For Quran *feature/UI* detail,
-see `documentation/QuranFeature.md` — this doc only covers Quran at the architecture level.
+see `docs/QuranFeature.md` — this doc only covers Quran at the architecture level.
 
 ## Project overview
 
 PrayerTimePlus is a prayer-time companion app (prayer times, Qibla compass, prayer tracker, Quran
 reader) shipped as two independently-coded native clients that are meant to behave as one product:
-an iOS app in SwiftUI (`prayertimeplus/prayertimeplus/`) and an Android app in Kotlin/Compose
-(`PrayerTimePlusAndroid/app/src/main/java/app/prayertimeplus/com/`). There is no shared code or
+an iOS app in SwiftUI (`ios/prayertimeplus/`) and an Android app in Kotlin/Compose
+(`android/app/src/main/java/app/prayertimeplus/com/`). There is no shared code or
 shared package between the two — domain logic (prayer time math, availability rules, tracker rules)
 is hand-ported and re-implemented per platform, so the two codebases can and do drift (see the
 "sync vs divergence" section at the bottom).
@@ -39,7 +39,7 @@ is hand-ported and re-implemented per platform, so the two codebases can and do 
   device's live heading.
 - **Hijri date** — not computed locally; fetched from a remote Gregorian→Hijri conversion endpoint
   (see External APIs).
-- **Quran bookmark/translation model** — see `documentation/QuranFeature.md`; at the architecture
+- **Quran bookmark/translation model** — see `docs/QuranFeature.md`; at the architecture
   level, "translation" means a downloadable, swappable text layer keyed by `translationId`
   (e.g. `arabic_base`, `indonesian_ministry`, `english_sahih`) layered over the canonical Arabic text.
 
@@ -56,9 +56,9 @@ Things that are easy to miss when changing this code:
   every calculation method. **On Android, `INDONESIA` gets its own override table**
   (`Fajr +2, Sunrise -2, Dhuhr +2, Asr +2, Maghrib +2, Isha +2`), added later and tuned empirically
   against a third-party app's published times (see inline comments in
-  `PrayerTimePlusAndroid/.../utils/PrayerTimeCalculator.kt`). iOS never received this override — so
-  for `INDONESIA`, Dhuhr/Asr/Maghrib/Isha can differ by several minutes between the two apps today.
-  This is drift, not a deliberate platform difference.
+  `android/app/src/main/java/app/prayertimeplus/com/utils/PrayerTimeCalculator.kt`). iOS never
+  received this override — so for `INDONESIA`, Dhuhr/Asr/Maghrib/Isha can differ by several minutes
+  between the two apps today. This is drift, not a deliberate platform difference.
 - **Maghrib is "sunset" unless the method defines a maghrib angle.** Methods like `TEHRAN` and
   `JAFARI` use a small positive maghrib angle (civil twilight start) instead of geometric sunset;
   most others just alias Maghrib = Sunset, optionally shifted by a few minutes
@@ -149,7 +149,7 @@ settings/location change, but via very different native primitives:
 
 ## Quran
 
-Short on purpose — see **`documentation/QuranFeature.md`** for the full UI/UX and feature spec.
+Short on purpose — see **`docs/QuranFeature.md`** for the full UI/UX and feature spec.
 At the architecture level: the Quran feature is gated by a `quran_enabled` flag that defaults to
 **off** on both platforms, and lives behind its own repository/client layer per platform (see
 External APIs and Platform architecture below for how the two platforms differ in caching strategy).
@@ -160,9 +160,9 @@ External APIs and Platform architecture below for how the two platforms differ i
   canonical Arabic text (`/api/quran/{sura}`), the catalog of available translations
   (`/api/translations/`), per-surah/per-verse translation text, and bulk translation downloads in
   several formats (`/api/translations/download/{id}/{json|csv|sqlite|xml|xlsx}`) used for offline
-  caching. **`openapi.json` and `quranapi.json` at the repo root are the same spec** (byte-identical
-  in their early content) — despite the names suggesting "prayer API" vs "Quran API", both document
-  this one AlQuranDB service. Neither file documents a prayer-times API.
+  caching. **`docs/openapi.json` is this spec.** (A byte-identical duplicate, `quranapi.json`, used
+  to sit alongside it at the repo root under a name suggesting "prayer API" rather than "Quran API" —
+  removed as dead weight.) It does not document a prayer-times API.
 - **`api.quran.com/api/v4`** (Quran.com public API) — used only for localized chapter/surah
   *metadata* (`/chapters?language=...`: simple name, Arabic name, translated meaning, verse count,
   revelation place). It is never used for verse text.
