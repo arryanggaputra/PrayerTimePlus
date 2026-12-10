@@ -1,0 +1,7 @@
+# iOS
+app_identifier("kopidev.prayertimeplus")
+team_id("WWDPD7C8KU")
+
+# Android
+package_name("app.prayertimeplus.com")
+json_key_file(ENV["PLAY_JSON_KEY_PATH"])

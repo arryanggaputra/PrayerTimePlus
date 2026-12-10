@@ -1,0 +1,83 @@
+name: iOS Release (TestFlight)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "ios/**"
+      - "fastlane/**"
+      - "Gemfile"
+      - "Gemfile.lock"
+      - "VERSION"
+      - ".github/workflows/ios-release.yml"
+  workflow_dispatch:
+
+# One upload at a time; never cancel a run that may already be uploading.
+concurrency:
+  group: ios-release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  testflight:
+    runs-on: macos-15
+    timeout-minutes: 60
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Select Xcode
+        uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+
+      - name: Setup Ruby
+        uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.3"
+          bundler-cache: true
+
+      - name: Compute version and build number
+        env:
+          OFFSET: ${{ vars.IOS_BUILD_NUMBER_OFFSET || '100' }}
+        run: |
+          echo "APP_VERSION=$(tr -d '[:space:]' < VERSION)" >> "$GITHUB_ENV"
+          echo "BUILD_NUMBER=$(( OFFSET + GITHUB_RUN_NUMBER ))" >> "$GITHUB_ENV"
+          echo "CHANGELOG=$(git log -1 --pretty=%s)" >> "$GITHUB_ENV"
+
+      - name: Write App Store Connect API key
+        env:
+          ASC_KEY_CONTENT: ${{ secrets.APP_STORE_CONNECT_API_KEY_CONTENT }}
+        run: |
+          echo "$ASC_KEY_CONTENT" | base64 --decode > "$RUNNER_TEMP/asc_api_key.p8"
+          echo "ASC_KEY_PATH=$RUNNER_TEMP/asc_api_key.p8" >> "$GITHUB_ENV"
+
+      - name: Build and upload to TestFlight
+        env:
+          ASC_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ISSUER_ID }}
+        run: bundle exec fastlane ios release
+
+      - name: Print gym log on failure
+        if: failure()
+        run: |
+          LOG=$(ls ~/Library/Logs/gym/*.log 2>/dev/null | head -1)
+          if [ -n "$LOG" ]; then
+            grep -E "error:|❌|FAILED|fatal" "$LOG" | head -100
+            tail -200 "$LOG"
+          fi
+
+      - name: Upload IPA
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-${{ env.APP_VERSION }}-${{ env.BUILD_NUMBER }}
+          path: dist/*.ipa
+          retention-days: 30
+
+      - name: Remove API key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/asc_api_key.p8"

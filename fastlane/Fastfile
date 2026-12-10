@@ -1,0 +1,82 @@
+# Release lanes run by .github/workflows/ios-release.yml and android-release.yml.
+# Both lanes expect to run from the repo root with the secrets the workflows write.
+
+platform :ios do
+  before_all do
+    setup_ci if ENV["CI"]
+  end
+
+  # Archive with Xcode automatic (cloud) signing and upload to TestFlight.
+  # The App Store Connect API key needs the Admin role so Xcode can create the
+  # cloud-managed distribution certificate and the profiles for the app and widget.
+  lane :release do
+    key_path = ENV.fetch("ASC_KEY_PATH")
+    key_id = ENV.fetch("ASC_KEY_ID")
+    issuer_id = ENV.fetch("ASC_ISSUER_ID")
+    build_number = ENV.fetch("BUILD_NUMBER")
+    app_version = ENV.fetch("APP_VERSION")
+
+    api_key = app_store_connect_api_key(
+      key_id: key_id,
+      issuer_id: issuer_id,
+      key_filepath: key_path
+    )
+
+    auth_args = "-allowProvisioningUpdates " \
+                "-authenticationKeyPath #{key_path} " \
+                "-authenticationKeyID #{key_id} " \
+                "-authenticationKeyIssuerID #{issuer_id}"
+
+    gym(
+      project: "ios/prayertimeplus.xcodeproj",
+      scheme: "prayertimeplus",
+      configuration: "Release",
+      export_method: "app-store",
+      export_options: {
+        signingStyle: "automatic",
+        teamID: "WWDPD7C8KU"
+      },
+      # Overrides apply to every target, so app and widget stay in step.
+      # APP_VERSION comes from /VERSION; the values in project.pbxproj are for local builds.
+      xcargs: "#{auth_args} MARKETING_VERSION=#{app_version} CURRENT_PROJECT_VERSION=#{build_number}",
+      export_xcargs: auth_args,
+      output_directory: "dist",
+      output_name: "prayertimeplus-ios-#{app_version}-#{build_number}.ipa"
+    )
+
+    pilot(
+      api_key: api_key,
+      ipa: "dist/prayertimeplus-ios-#{app_version}-#{build_number}.ipa",
+      skip_waiting_for_build_processing: true,
+      changelog: ENV["CHANGELOG"]
+    )
+  end
+end
+
+platform :android do
+  # Build a signed AAB and upload it to the Google Play track in PLAY_TRACK.
+  # The workflow picks "production" only when VERSION changed, else "internal".
+  # On production, release_status "completed" sends the release to Google review;
+  # it goes live to users once approved (unless Managed publishing is on in Play Console).
+  lane :release do
+    version_code = ENV.fetch("VERSION_CODE")
+
+    gradle(
+      project_dir: "android",
+      task: "bundle",
+      build_type: "Release",
+      properties: { "versionCode" => version_code }
+    )
+
+    upload_to_play_store(
+      track: ENV.fetch("PLAY_TRACK"),
+      release_status: "completed",
+      aab: lane_context[SharedValues::GRADLE_AAB_OUTPUT_PATH],
+      skip_upload_apk: true,
+      skip_upload_metadata: true,
+      skip_upload_changelogs: true,
+      skip_upload_images: true,
+      skip_upload_screenshots: true
+    )
+  end
+end
