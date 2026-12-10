@@ -12,7 +12,11 @@ struct prayertimeplusApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
     @State private var showSplash = true
     @State private var isOnboardingCompleted = PrayerPreferences.isOnboardingCompleted()
-    
+
+    init() {
+        TipJarStore.shared.startObservingTransactions()
+    }
+
     var body: some Scene {
         WindowGroup {
             if showSplash {

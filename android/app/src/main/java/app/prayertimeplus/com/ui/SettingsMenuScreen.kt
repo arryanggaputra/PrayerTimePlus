@@ -3,6 +3,8 @@ package app.prayertimeplus.com.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -24,6 +26,7 @@ fun SettingsMenuScreen(
     onCalculationMethodClick: () -> Unit,
     onNotificationsClick: () -> Unit,
     onCorrectionsClick: () -> Unit,
+    onSupportClick: () -> Unit = {},
     modifier: Modifier = Modifier,
     isQuranEnabled: Boolean = false,
     onQuranToggled: (Boolean) -> Unit = {}
@@ -41,6 +44,7 @@ fun SettingsMenuScreen(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
                 .padding(20.dp)
                 .padding(top = 10.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -87,6 +91,14 @@ fun SettingsMenuScreen(
                 subtitle = "Enable Quran reading feature",
                 checked = isQuranEnabled,
                 onCheckedChange = onQuranToggled
+            )
+
+            SettingsMenuItem(
+                icon = Icons.Default.Favorite,
+                title = "Support the App",
+                subtitle = "Leave a tip to keep it free",
+                onClick = onSupportClick,
+                modifier = Modifier.padding(top = 16.dp)
             )
         }
     }

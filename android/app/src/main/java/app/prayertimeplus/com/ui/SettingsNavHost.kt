@@ -43,6 +43,7 @@ fun SettingsNavHost(
                 onCalculationMethodClick = { navController.navigate("calculation_method_settings") },
                 onNotificationsClick = { navController.navigate("notification_settings") },
                 onCorrectionsClick = { navController.navigate("prayer_corrections") },
+                onSupportClick = { navController.navigate("tip_jar") },
                 isQuranEnabled = isQuranEnabled,
                 onQuranToggled = onQuranToggled
             )
@@ -85,6 +86,12 @@ fun SettingsNavHost(
 
         composable("prayer_corrections") {
             PrayerCorrectionsView(
+                onBack = { navController.popBackStack() }
+            )
+        }
+
+        composable("tip_jar") {
+            TipJarScreen(
                 onBack = { navController.popBackStack() }
             )
         }
