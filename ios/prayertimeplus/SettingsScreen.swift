@@ -81,6 +81,15 @@ struct SettingsScreen: View {
                                 
                                 QuranToggleRow(viewModel: viewModel)
                             }
+
+                            // Support
+                            NavigationLink(destination: TipJarView()) {
+                                SettingsMenuRow(
+                                    icon: "heart.fill",
+                                    title: "Support the App",
+                                    subtitle: "Leave a tip to keep it free"
+                                )
+                            }
                         }
                         .padding(20)
                         .padding(.top, 10)

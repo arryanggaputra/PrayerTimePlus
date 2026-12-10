@@ -85,6 +85,9 @@ dependencies {
     // Google Play Services - Location
     implementation("com.google.android.gms:play-services-location:21.0.1")
 
+    // Google Play Billing - tip jar (consumable in-app products)
+    implementation("com.android.billingclient:billing:8.0.0")
+
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)
