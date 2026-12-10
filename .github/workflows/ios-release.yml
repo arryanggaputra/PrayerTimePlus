@@ -2,7 +2,9 @@ name: iOS Release (TestFlight)
 
 on:
   push:
-    branches: [main]
+    # develop: every merge gets a TestFlight build for testing.
+    # main: release builds, as before.
+    branches: [main, develop]
     paths:
       - "ios/**"
       - "fastlane/**"
