@@ -52,8 +52,19 @@ jobs:
         env:
           ASC_KEY_CONTENT: ${{ secrets.APP_STORE_CONNECT_API_KEY_CONTENT }}
         run: |
-          echo "$ASC_KEY_CONTENT" | base64 --decode > "$RUNNER_TEMP/asc_api_key.p8"
-          echo "ASC_KEY_PATH=$RUNNER_TEMP/asc_api_key.p8" >> "$GITHUB_ENV"
+          KEY="$RUNNER_TEMP/asc_api_key.p8"
+          # Accept the secret either as the raw .p8 text or base64 of it.
+          if printf '%s' "$ASC_KEY_CONTENT" | grep -q -- "-----BEGIN PRIVATE KEY-----"; then
+            printf '%s\n' "$ASC_KEY_CONTENT" > "$KEY"
+          else
+            printf '%s' "$ASC_KEY_CONTENT" | base64 --decode > "$KEY"
+          fi
+          # Fail here, not deep inside xcodebuild ("No Account for Team"), if the key is malformed.
+          if ! openssl pkey -in "$KEY" -noout 2>/dev/null; then
+            echo "::error::APP_STORE_CONNECT_API_KEY_CONTENT is not a valid .p8 private key (raw or base64)."
+            exit 1
+          fi
+          echo "ASC_KEY_PATH=$KEY" >> "$GITHUB_ENV"
 
       - name: Build and upload to TestFlight
         env:

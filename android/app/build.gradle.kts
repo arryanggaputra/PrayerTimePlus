@@ -15,12 +15,12 @@ if (envFile.exists()) {
 
 android {
     namespace = "app.prayertimeplus.com"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "app.prayertimeplus.com"
         minSdk = 24
-        targetSdk = 35
+        targetSdk = 36
         // CI passes -PversionCode so every Play upload gets a higher code.
         versionCode = (project.findProperty("versionCode") as String?)?.toInt() ?: 4
         // App version lives in /VERSION, shared with iOS.
