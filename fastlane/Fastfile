@@ -48,7 +48,8 @@ platform :ios do
       # Overrides apply to every target, so app and widget stay in step.
       # APP_VERSION comes from /VERSION; the values in project.pbxproj are for local builds.
       xcargs: "#{auth_args} MARKETING_VERSION=#{app_version} CURRENT_PROJECT_VERSION=#{build_number}",
-      export_xcargs: auth_args,
+      # No export_xcargs: gym already adds xcargs to the export command, and
+      # xcodebuild refuses the auth options when they appear twice.
       output_directory: "dist",
       output_name: "prayertimeplus-ios-#{app_version}-#{build_number}.ipa"
     )
