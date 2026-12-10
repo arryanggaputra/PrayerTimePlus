@@ -96,7 +96,18 @@ jobs:
           KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > android/keystore
+          # Strip whitespace/line wraps, then decode. If the result is still base64 text
+          # (secret was encoded twice), decode once more.
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -d '[:space:]' | base64 --decode > android/keystore
+          if LC_ALL=C grep -qvE '^[A-Za-z0-9+/=[:space:]]*$' android/keystore; then :; else
+            tr -d '[:space:]' < android/keystore | base64 --decode > android/keystore.tmp
+            mv android/keystore.tmp android/keystore
+          fi
+          # Fail here with a clear message instead of deep inside Gradle signing.
+          if ! keytool -list -keystore android/keystore -storepass "$KEYSTORE_PASSWORD" -alias "$KEY_ALIAS" > /dev/null; then
+            echo "::error::ANDROID_KEYSTORE_BASE64 is not a valid keystore, or ANDROID_KEYSTORE_PASSWORD / ANDROID_KEY_ALIAS do not match it."
+            exit 1
+          fi
           printf "KEYSTORE_PASSWORD=%s\nKEY_ALIAS=%s\nKEY_PASSWORD=%s\n" \
             "$KEYSTORE_PASSWORD" "$KEY_ALIAS" "$KEY_PASSWORD" > android/.env
 

@@ -22,6 +22,15 @@ platform :ios do
       key_filepath: key_path
     )
 
+    # xcodebuild reports a bad or under-privileged key only as
+    # 'No Account for Team ...'. Probe the provisioning API first for a clear error.
+    begin
+      Spaceship::ConnectAPI::BundleId.all(filter: { identifier: "kopidev.prayertimeplus" })
+    rescue => e
+      UI.user_error!("App Store Connect API key cannot access Certificates, Identifiers & Profiles " \
+                     "(#{e.class}: #{e.message}). Use a Team key (not an Individual key) with the Admin role.")
+    end
+
     auth_args = "-allowProvisioningUpdates " \
                 "-authenticationKeyPath #{key_path} " \
                 "-authenticationKeyID #{key_id} " \
