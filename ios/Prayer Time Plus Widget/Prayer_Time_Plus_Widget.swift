@@ -38,6 +38,7 @@ struct WidgetTimelineLogic {
         
         var prayerTimes: [WidgetPrayerItem] = []
         var hijriDate: String? = nil
+        await service.refreshLocationIfNeeded()
         let locationInfo = service.getLocationInfo()
         let locationText = locationInfo.city
         
@@ -54,7 +55,9 @@ struct WidgetTimelineLogic {
             entries.append(entry)
         }
 
-        return Timeline(entries: entries, policy: .atEnd)
+        // Reload every 30 minutes so a change of location shows up while travelling.
+        let nextRefresh = Calendar.current.date(byAdding: .minute, value: 30, to: currentDate)!
+        return Timeline(entries: entries, policy: .after(nextRefresh))
     }
     
     static func mockPrayerTimes() -> [WidgetPrayerItem] {

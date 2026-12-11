@@ -1,5 +1,6 @@
 import Foundation
 import WidgetKit
+import CoreLocation
 
 // MARK: - Models (Independent copies to avoid dependency issues)
 
@@ -298,6 +299,90 @@ class PrayerTimeCalculator {
     }
 }
 
+// MARK: - Location Refresh
+
+/// Lets the widget pick up a new GPS location on its own, without the main app
+/// being opened. Needs NSWidgetWantsLocation in the widget's Info.plist and the
+/// user to have granted location access to the app.
+@MainActor
+final class WidgetLocationRefresher: NSObject, CLLocationManagerDelegate {
+    private let manager = CLLocationManager()
+    private var continuation: CheckedContinuation<CLLocation?, Never>?
+    private let defaults: UserDefaults
+
+    /// Re-geocode and save only when the device moved this far from the stored point.
+    private let minDistanceMeters: CLLocationDistance = 1000
+    /// A cached fix younger than this is good enough; skip a fresh request.
+    private let maxCachedAge: TimeInterval = 15 * 60
+    private let requestTimeout: UInt64 = 10 * 1_000_000_000
+
+    init(defaults: UserDefaults) {
+        self.defaults = defaults
+        super.init()
+        manager.delegate = self
+        manager.desiredAccuracy = kCLLocationAccuracyKilometer
+    }
+
+    /// Updates the shared location if GPS mode is on and the device has moved.
+    func refreshIfNeeded() async {
+        guard defaults.bool(forKey: "use_gps") else { return }
+        guard manager.isAuthorizedForWidgetUpdates else { return }
+        guard let location = await currentLocation() else { return }
+
+        let storedLat = defaults.double(forKey: "latitude")
+        let storedLon = defaults.double(forKey: "longitude")
+        if storedLat != 0 || storedLon != 0 {
+            let stored = CLLocation(latitude: storedLat, longitude: storedLon)
+            if location.distance(from: stored) < minDistanceMeters { return }
+        }
+
+        var city: String?
+        var country: String?
+        var timeZoneId = TimeZone.current.identifier
+        if let place = try? await CLGeocoder().reverseGeocodeLocation(location).first {
+            city = place.locality ?? place.subAdministrativeArea
+            country = place.country
+            if let tz = place.timeZone { timeZoneId = tz.identifier }
+        }
+
+        defaults.set(location.coordinate.latitude, forKey: "latitude")
+        defaults.set(location.coordinate.longitude, forKey: "longitude")
+        defaults.set(timeZoneId, forKey: "timezone_id")
+        if let city = city, !city.isEmpty { defaults.set(city, forKey: "city") }
+        if let country = country, !country.isEmpty { defaults.set(country, forKey: "country") }
+    }
+
+    private func currentLocation() async -> CLLocation? {
+        if let cached = manager.location, -cached.timestamp.timeIntervalSinceNow < maxCachedAge {
+            return cached
+        }
+        return await withCheckedContinuation { cont in
+            continuation = cont
+            manager.requestLocation()
+            Task { [weak self] in
+                try? await Task.sleep(nanoseconds: self?.requestTimeout ?? 0)
+                self?.finish(with: self?.manager.location)
+            }
+        }
+    }
+
+    private func finish(with location: CLLocation?) {
+        guard let cont = continuation else { return }
+        continuation = nil
+        cont.resume(returning: location)
+    }
+
+    nonisolated func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
+        let last = locations.last
+        Task { @MainActor in self.finish(with: last) }
+    }
+
+    nonisolated func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
+        print("Widget location failed: \(error.localizedDescription)")
+        Task { @MainActor in self.finish(with: nil) }
+    }
+}
+
 // MARK: - Service
 
 class WidgetAPIService {
@@ -314,6 +399,11 @@ class WidgetAPIService {
     
     private var sharedDefaults: UserDefaults {
         return UserDefaults(suiteName: suiteName) ?? .standard
+    }
+
+    func refreshLocationIfNeeded() async {
+        let refresher = await WidgetLocationRefresher(defaults: sharedDefaults)
+        await refresher.refreshIfNeeded()
     }
     
     func getLocationInfo() -> (city: String, lat: Double, lon: Double) {
